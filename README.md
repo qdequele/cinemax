@@ -1,56 +1,65 @@
-# Welcome to your Expo app 👋
+# Cinemax
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A personal TV show and movie tracker for iOS and Android: follow shows, tick off episodes,
+see what's next and what's airing soon, keep a movie watchlist, and count the hours.
 
-## Get started
+Built with Expo (SDK 58, React Native, TypeScript). Show and movie data comes from
+[TMDB](https://www.themoviedb.org/). Everything you track is stored on the device in SQLite —
+no account, no server.
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+- **Shows → Watch next**: the next aired episode of every show you follow, with a one-tap check.
+- **Shows → Upcoming**: a calendar of upcoming episodes, grouped by day.
+- **Shows → My shows**: poster grid with progress bars (archived shows are dimmed).
+- **Show page**: seasons and episodes, tick an episode, a whole season, or long-press to mark
+  everything up to an episode. Menu: refresh, archive, remove.
+- **Movies**: watchlist and watched list.
+- **Discover**: search shows and movies, trending and popular carousels.
+- **Profile**: time spent on TV and movies, episode and movie counts.
+- Episode lists refresh automatically (running shows every 12 h, ended shows weekly), and on pull-to-refresh.
 
-2. Start the app
+## Setup
 
-   ```bash
-   npx expo start
-   ```
+1. Get a free TMDB key: create an account, then go to <https://www.themoviedb.org/settings/api>
+   and copy the **API Read Access Token**.
+2. Install dependencies: `npm install`
+3. Run it:
+   - iOS simulator: `npx expo run:ios`
+   - Android emulator or device: `npx expo run:android`
+4. In the app, open **Profile → Settings** and paste your key.
 
-In the output, you'll find options to open the app in a
+Optionally, copy `.env.example` to `.env` and set `EXPO_PUBLIC_TMDB_TOKEN` to bake the key into
+your own build (it ends up inside the app bundle, so don't do this for a build you share).
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## Putting it on your phone
 
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+- **iPhone, quickest**: plug it in and run `npx expo run:ios --device` (needs a free Apple ID in Xcode).
+- **Proper builds**: use EAS (`npx eas-cli@latest build -p ios` / `-p android`). Android gives you an
+  APK/AAB you can sideload; iOS needs an Apple Developer account for TestFlight.
 
-## Get a fresh project
+## Code map
 
-When you're ready, run:
+| Path | What it does |
+| --- | --- |
+| `src/lib/tmdb.ts` | TMDB API client and types |
+| `src/lib/db.ts` | SQLite schema, migrations and all queries |
+| `src/lib/sync.ts` | Copies show metadata from TMDB into SQLite, refreshes stale shows |
+| `src/lib/queries.ts` | React Query hooks; every write invalidates `['db']` so the UI updates |
+| `src/app/(tabs)/` | Shows, Movies, Discover, Profile tabs (native tab bar) |
+| `src/app/show/[id].tsx`, `src/app/movie/[id].tsx` | Detail pages |
+| `src/app/settings.tsx` | TMDB key, language, refresh all |
+| `src/components/` | Shared UI |
 
-```bash
-npm run reset-project
-```
+Checks: `npx tsc --noEmit` and `npx expo lint`.
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Ideas for later
 
-### Other setup steps
+- Import history from a TV Time data export (GDPR request) or a Trakt export.
+- Backup/restore to a file, or sync across devices.
+- Push notifications when a new episode airs.
+- Ratings, favorites, and per-episode reactions.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+---
 
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+This product uses the TMDB API but is not endorsed or certified by TMDB.

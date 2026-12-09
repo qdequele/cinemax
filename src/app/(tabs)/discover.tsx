@@ -1,0 +1,163 @@
+import { Link, router } from 'expo-router';
+import { useDeferredValue, useState } from 'react';
+import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+
+import { ErrorState, Icon, Loading, Poster, ScreenTitle, T, useTabInsets } from '@/components/ui';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+import { year } from '@/lib/format';
+import { usePopularTv, useSearch, useTrendingMovies, useTrendingTv, useUpcomingMovies } from '@/lib/queries';
+import type { MovieSummary, TvSummary } from '@/lib/tmdb';
+
+export default function DiscoverScreen() {
+  const insets = useTabInsets();
+  const [query, setQuery] = useState('');
+  const deferred = useDeferredValue(query.trim());
+
+  return (
+    <View style={{ flex: 1, paddingTop: insets.top }}>
+      <ScreenTitle title="Discover" />
+      <View style={styles.searchBox}>
+        <Icon name="search" size={16} color={Colors.textMuted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search shows and movies"
+          placeholderTextColor={Colors.textMuted}
+          style={styles.searchInput}
+          returnKeyType="search"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+        />
+      </View>
+      {deferred.length > 1 ? <SearchResults query={deferred} bottom={insets.bottom} /> : <Browse bottom={insets.bottom} />}
+    </View>
+  );
+}
+
+function SearchResults({ query, bottom }: { query: string; bottom: number }) {
+  const { data, isLoading, error } = useSearch(query);
+  if (error) return <ErrorState error={error} />;
+  if (isLoading) return <Loading />;
+  return (
+    <FlatList
+      data={data}
+      keyboardDismissMode="on-drag"
+      keyboardShouldPersistTaps="handled"
+      keyExtractor={(r) => `${r.media_type}-${r.id}`}
+      contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom }}
+      ListEmptyComponent={<T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xl }}>No results for “{query}”</T>}
+      renderItem={({ item }) => {
+        const isTv = item.media_type === 'tv';
+        const title = isTv ? item.name : item.title;
+        const date = isTv ? item.first_air_date : item.release_date;
+        return (
+          <Pressable onPress={() => router.push(isTv ? `/show/${item.id}` : `/movie/${item.id}`)} style={({ pressed }) => [styles.resultRow, pressed && { opacity: 0.7 }]}>
+            <Poster path={item.poster_path} width={50} label={title} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <T style={{ fontWeight: '700' }} numberOfLines={1}>
+                {title}
+              </T>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name={isTv ? 'tv' : 'film'} size={12} color={Colors.textSecondary} />
+                <T variant="caption">
+                  {isTv ? 'Series' : 'Movie'}
+                  {date ? ` · ${year(date)}` : ''}
+                </T>
+              </View>
+              {item.overview ? (
+                <T variant="caption" color={Colors.textMuted} numberOfLines={2}>
+                  {item.overview}
+                </T>
+              ) : null}
+            </View>
+            <Icon name="chevronRight" size={14} color={Colors.textMuted} />
+          </Pressable>
+        );
+      }}
+    />
+  );
+}
+
+function Browse({ bottom }: { bottom: number }) {
+  const trendingTv = useTrendingTv();
+  const popularTv = usePopularTv();
+  const trendingMovies = useTrendingMovies();
+  const upcomingMovies = useUpcomingMovies();
+
+  if (trendingTv.error) return <ErrorState error={trendingTv.error} />;
+
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: bottom, gap: Spacing.xl }} keyboardDismissMode="on-drag">
+      <Carousel title="Trending shows" kind="tv" items={trendingTv.data} />
+      <Carousel title="Popular shows" kind="tv" items={popularTv.data} />
+      <Carousel title="Trending movies" kind="movie" items={trendingMovies.data} />
+      <Carousel title="Coming soon to theaters" kind="movie" items={upcomingMovies.data} />
+    </ScrollView>
+  );
+}
+
+function Carousel({
+  title,
+  kind,
+  items,
+}: {
+  title: string;
+  kind: 'tv' | 'movie';
+  items: (TvSummary | MovieSummary)[] | undefined;
+}) {
+  return (
+    <View style={{ gap: Spacing.sm }}>
+      <T variant="heading" style={{ paddingHorizontal: Spacing.lg }}>
+        {title}
+      </T>
+      {!items ? (
+        <View style={{ height: 180 }}>
+          <Loading />
+        </View>
+      ) : (
+        <FlatList
+          horizontal
+          data={items}
+          showsHorizontalScrollIndicator={false}
+          keyExtractor={(i) => String(i.id)}
+          contentContainerStyle={{ paddingHorizontal: Spacing.lg, gap: Spacing.md }}
+          renderItem={({ item }) => {
+            const name = 'name' in item ? item.name : item.title;
+            return (
+              <Link href={kind === 'tv' ? `/show/${item.id}` : `/movie/${item.id}`} asChild>
+                <Pressable style={{ width: 112, gap: 4 }}>
+                  <Poster path={item.poster_path} width={112} label={name} />
+                  <T variant="caption" numberOfLines={1}>
+                    {name}
+                  </T>
+                </Pressable>
+              </Link>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  searchBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.lg,
+    paddingHorizontal: Spacing.md,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+  },
+  searchInput: { flex: 1, color: Colors.text, fontSize: 16, paddingVertical: 11 },
+  resultRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
+  },
+});
