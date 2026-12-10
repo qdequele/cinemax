@@ -52,6 +52,7 @@ export const useLocalEpisodes = (id: number) =>
   useQuery({ queryKey: ['db', 'episodes', id], queryFn: () => store.getEpisodes(id), ...local });
 export const useLocalMovie = (id: number) =>
   useQuery({ queryKey: ['db', 'movie', id], queryFn: async () => (await store.getMovie(id)) ?? null, ...local });
+export const useFavorites = () => useQuery({ queryKey: ['db', 'favorites'], queryFn: store.getFavorites, ...local });
 
 // ---------- Catalogue reads (Meilisearch) ----------
 
@@ -142,6 +143,33 @@ export function useSaveMovie() {
       const full = 'runtime' in movie ? movie : await getMovie(movie.id).catch(() => movie);
       await store.upsertMovie(toMovieRow(full), watched);
     },
+    onMutate: tick,
+    onSuccess: invalidateDb,
+  });
+}
+
+// ---------- Ratings, favourites, reactions ----------
+
+export function useSetRating() {
+  return useMutation({
+    mutationFn: ({ kind, id, rating }: { kind: store.TitleKind; id: number; rating: number | null }) => store.setRating(kind, id, rating),
+    onMutate: tick,
+    onSuccess: invalidateDb,
+  });
+}
+
+export function useSetFavorite() {
+  return useMutation({
+    mutationFn: ({ kind, id, favorite }: { kind: store.TitleKind; id: number; favorite: boolean }) =>
+      store.setFavorite(kind, id, favorite),
+    onMutate: tick,
+    onSuccess: invalidateDb,
+  });
+}
+
+export function useSetReaction() {
+  return useMutation({
+    mutationFn: ({ episodeId, reaction }: { episodeId: number; reaction: string | null }) => store.setReaction(episodeId, reaction),
     onMutate: tick,
     onSuccess: invalidateDb,
   });

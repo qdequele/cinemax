@@ -58,8 +58,8 @@ export default function PublicProfileScreen() {
         ) : null}
       </View>
 
-      <TitleRow title="Best shows" items={shows} ranked />
-      <TitleRow title="Best movies" items={movies} ranked />
+      <TitleRow title="Favourite shows" items={shows} ranked />
+      <TitleRow title="Favourite movies" items={movies} ranked />
       <TitleRow title="Watching now" items={data.watching} />
       <TitleRow title="Recently watched" items={data.recent} />
       <TitleRow title="Watchlist" items={data.watchlist} />

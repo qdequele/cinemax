@@ -16,10 +16,18 @@ account, friends and public profile live in Supabase.
 - **Show page**: seasons and episodes, tick an episode, a whole season, or long-press to mark
   everything up to an episode. Menu: refresh, archive, remove.
 - **Movies**: watchlist and watched list.
+- **Ratings**: rate a show you follow or a movie you watched from 1 to 5 stars; tap the same star again to
+  clear it. Five stars rather than ten (or a thumbs up) because it is one tap, fits on one line of a
+  poster, and still separates "fine" from "great".
+- **Favourites**: heart a show or movie from its page. They appear, in the order you added them, under
+  Favourite shows and Favourite movies on the Profile tab and on your public profile.
+- **Episode reactions**: after you tick an episode, a bar asks how it was (😍 😂 😱 😬 😢 😐). The
+  reaction shows on the episode row; open the episode to change or clear it.
 - **Discover**: search shows and movies, trending and popular carousels.
-- **Profile**: time spent on TV and movies, episode and movie counts.
+- **Profile**: time spent on TV and movies, episode and movie counts, your favourites.
 - Episode lists refresh automatically (running shows every 12 h, ended shows weekly), and on pull-to-refresh.
-- **Backup**: every followed show, watched episode and saved movie is synced to your account, so a new
+- **Backup**: every followed show, watched episode and saved movie, with its rating, favourite and
+  reaction, is synced to your account, so a new
   phone or a reinstall gets the whole history back at sign-in. When two phones disagree, the newest change
   wins. Settings shows what is backed up and has a Sync now button.
 - **Import history** (Settings → Import history): bring the followed shows, watched episodes and movies
@@ -134,6 +142,7 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 | `src/lib/import/` | Export readers (`tvtime.ts`, `trakt.ts`, zip and CSV in `read.ts`, `csv.ts`), catalogue matching (`match.ts`) and the batched write into SQLite (`apply.ts`) |
 | `fixtures/import/` | Sample TV Time and Trakt exports for testing; `node fixtures/import/build.mjs` rebuilds them |
 | `scripts/meili-import.mjs` | Fills the catalogue from TMDB |
+| `src/components/marks.tsx` | Rating stars, favourite button, episode reactions and the reaction prompt |
 | `src/components/` | Shared UI |
 
 Checks: `npx tsc --noEmit` and `npx expo lint`.
@@ -141,7 +150,6 @@ Checks: `npx tsc --noEmit` and `npx expo lint`.
 ## Ideas for later
 
 - Backup/restore to a file.
-- Ratings, favorites, and per-episode reactions.
 
 ---
 

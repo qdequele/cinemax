@@ -3,6 +3,7 @@ import { Alert, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DetailHeader } from '@/components/detail-header';
+import { RatingRow } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
 import { Button, ErrorState, Loading, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
@@ -62,7 +63,7 @@ export default function MovieScreen() {
           />
         </View>
         <SocialActions
-          inLibrary={!!saved}
+          favorite={saved ? !!saved.favorited_at : null}
           title={{
             kind: 'movie',
             tmdb_id: id,
@@ -72,6 +73,7 @@ export default function MovieScreen() {
             year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
           }}
         />
+        {watched ? <RatingRow kind="movie" id={id} rating={saved?.rating ?? null} /> : null}
         {watched && saved?.watched_at ? (
           <T variant="caption">Watched on {new Date(saved.watched_at).toLocaleDateString()}</T>
         ) : !released ? (

@@ -7,6 +7,8 @@
  * - `movies` holds the watchlist (watched_at NULL) and watched movies.
  * - `sync_outbox` lists what changed since the last upload to Supabase (see history.ts). Every change to
  *   shows followed, episodes watched or movies saved goes through a function here that records it.
+ * - Ratings and favourites are columns of `shows` and `movies`, and an episode's reaction is a column of
+ *   `watched_episodes`: they belong to the title or the watch, and sync with it.
  */
 import * as SQLite from 'expo-sqlite';
 
@@ -76,6 +78,14 @@ const MIGRATIONS: string[] = [
     PRIMARY KEY (kind, tmdb_id)
   );
   `,
+  // v3: ratings (1 to 5 stars), favourites (when the title was made one) and episode reactions.
+  `
+  ALTER TABLE shows ADD COLUMN rating INTEGER;
+  ALTER TABLE shows ADD COLUMN favorited_at INTEGER;
+  ALTER TABLE movies ADD COLUMN rating INTEGER;
+  ALTER TABLE movies ADD COLUMN favorited_at INTEGER;
+  ALTER TABLE watched_episodes ADD COLUMN reaction TEXT;
+  `,
 ];
 
 function migrate() {
@@ -135,6 +145,8 @@ export type ShowRow = {
   archived: number;
   added_at: number;
   synced_at: number;
+  rating: number | null;
+  favorited_at: number | null;
 };
 
 export type EpisodeRow = {
@@ -148,6 +160,7 @@ export type EpisodeRow = {
   runtime: number | null;
   still_path: string | null;
   watched_at: number | null;
+  reaction: string | null;
 };
 
 export type MovieRow = {
@@ -160,6 +173,8 @@ export type MovieRow = {
   runtime: number | null;
   added_at: number;
   watched_at: number | null;
+  rating: number | null;
+  favorited_at: number | null;
 };
 
 export type WatchNextItem = ShowRow & {
@@ -201,7 +216,7 @@ export function getShow(id: number) {
 
 export function getEpisodes(showId: number) {
   return db.getAllAsync<EpisodeRow>(
-    `SELECT e.*, w.watched_at FROM episodes e
+    `SELECT e.*, w.watched_at, w.reaction FROM episodes e
      LEFT JOIN watched_episodes w ON w.episode_id = e.id
      WHERE e.show_id = ? ORDER BY e.season, e.number`,
     showId
@@ -308,7 +323,7 @@ export function getMovies(kind: 'watchlist' | 'watched') {
     : db.getAllAsync<MovieRow>('SELECT * FROM movies WHERE watched_at IS NOT NULL ORDER BY watched_at DESC');
 }
 
-export async function upsertMovie(m: Omit<MovieRow, 'added_at' | 'watched_at'>, watched: boolean | null) {
+export async function upsertMovie(m: Omit<MovieRow, 'added_at' | 'watched_at' | 'rating' | 'favorited_at'>, watched: boolean | null) {
   const now = Date.now();
   await db.runAsync(
     `INSERT INTO movies (id, title, poster_path, backdrop_path, overview, release_date, runtime, added_at, watched_at)
@@ -371,4 +386,63 @@ export async function getStats(): Promise<Stats> {
     movieMinutes: mv?.minutes ?? 0,
     watchlist: wl?.count ?? 0,
   };
+}
+
+// ---------- Ratings, favourites, reactions ----------
+
+export type TitleKind = 'show' | 'movie';
+const TABLE = { show: 'shows', movie: 'movies' } as const;
+
+/** Rates a followed show or a saved movie from 1 to 5 stars; null clears the rating. */
+export async function setRating(kind: TitleKind, id: number, rating: number | null) {
+  if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) throw new Error('A rating is 1 to 5 stars.');
+  await db.withTransactionAsync(async () => {
+    const r = await db.runAsync(`UPDATE ${TABLE[kind]} SET rating = ? WHERE id = ?`, rating, id);
+    if (r.changes === 0) throw new Error(kind === 'show' ? 'Add the show to your shows first.' : 'Add the movie to your movies first.');
+    await touch(kind, id);
+  });
+}
+
+/** Makes a followed show or a saved movie a favourite, or takes it out. Favourites keep the order they were added in. */
+export async function setFavorite(kind: TitleKind, id: number, favorite: boolean, now = Date.now()) {
+  await db.withTransactionAsync(async () => {
+    const r = await db.runAsync(
+      `UPDATE ${TABLE[kind]} SET favorited_at = CASE WHEN ? THEN COALESCE(favorited_at, ?) ELSE NULL END WHERE id = ?`,
+      favorite ? 1 : 0,
+      now,
+      id
+    );
+    if (r.changes === 0) throw new Error(kind === 'show' ? 'Add the show to your shows first.' : 'Add the movie to your movies first.');
+    await touch(kind, id, null, now);
+  });
+}
+
+/** Sets how a watched episode felt (a key of REACTIONS in components/marks.tsx); null clears it. */
+export async function setReaction(episodeId: number, reaction: string | null) {
+  await db.withTransactionAsync(async () => {
+    const w = await db.getFirstAsync<{ show_id: number }>('SELECT show_id FROM watched_episodes WHERE episode_id = ?', episodeId);
+    if (!w) throw new Error('Mark the episode as watched first.');
+    await db.runAsync('UPDATE watched_episodes SET reaction = ? WHERE episode_id = ?', reaction, episodeId);
+    await touch('episode', episodeId, w.show_id);
+  });
+}
+
+export type FavoriteItem = {
+  kind: TitleKind;
+  id: number;
+  name: string;
+  poster_path: string | null;
+  date: string | null;
+  rating: number | null;
+  favorited_at: number;
+};
+
+/** Favourite shows and movies, oldest favourite first (the order of the public profile's list). */
+export function getFavorites() {
+  return db.getAllAsync<FavoriteItem>(
+    `SELECT 'show' AS kind, id, name, poster_path, first_air_date AS date, rating, favorited_at FROM shows WHERE favorited_at IS NOT NULL
+     UNION ALL
+     SELECT 'movie' AS kind, id, title AS name, poster_path, release_date AS date, rating, favorited_at FROM movies WHERE favorited_at IS NOT NULL
+     ORDER BY favorited_at, kind, id`
+  );
 }

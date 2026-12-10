@@ -5,6 +5,7 @@
  * phones and reinstalls get it back, and one row per title and status for profiles, friends and recommendations.
  */
 import * as store from './db';
+import { getSetting, setSetting } from './db';
 import { hasPulled, syncHistory } from './history';
 import { meiliConfigured, searchPeople } from './meili';
 import { getSession, supabase } from './supabase';
@@ -206,6 +207,19 @@ async function pushOnce() {
   // An empty device (fresh install) must not wipe what another device uploaded.
   if (titles.length === 0) return;
 
+  // The profile's best-of is the phone's favourites, numbered per kind in the order they were added.
+  // Until this phone has taken over the ranks set before favourites were stored locally, leave them alone.
+  const ranked = await adoptServerFavorites(userId);
+  const ranks = new Map<string, number>();
+  if (ranked) {
+    const count = { tv: 0, movie: 0 };
+    for (const f of await store.getFavorites()) {
+      const kind = f.kind === 'show' ? 'tv' : 'movie';
+      ranks.set(titleId(kind, f.id), ++count[kind]);
+    }
+  }
+  const rank = (id: string) => (ranked ? { favorite_rank: ranks.get(id) ?? null } : {});
+
   const rows = [
     ...shows.map((s) => ({
       user_id: userId,
@@ -214,6 +228,7 @@ async function pushOnce() {
       episodes_watched: s.watched,
       episodes_total: s.aired,
       last_activity_at: new Date(s.last_watched ?? s.added_at).toISOString(),
+      ...rank(titleId('tv', s.id)),
     })),
     ...movies.map((m) => ({
       user_id: userId,
@@ -222,11 +237,11 @@ async function pushOnce() {
       episodes_watched: null,
       episodes_total: null,
       last_activity_at: new Date(m.watched_at ?? m.added_at).toISOString(),
+      ...rank(titleId('movie', m.id)),
     })),
   ];
 
   check(await supabase.from('titles').upsert(titles, { onConflict: 'id' }));
-  // Only the listed columns are written, so favourite ranks survive the upload.
   check(await supabase.from('user_titles').upsert(rows, { onConflict: 'user_id,title_id' }));
 
   // Until this phone has downloaded the account's history, a title missing here may just not be restored yet.
@@ -285,43 +300,41 @@ export function scheduleSync(delay = 1500) {
   timer = setTimeout(() => syncNow().catch((e) => console.warn('Sync failed', e)), delay);
 }
 
-// ---------- Favourites ("best of", up to 10 shows and 10 movies) ----------
+// ---------- Favourites set before they were stored on the phone ----------
 
-export async function getMyTitle(kind: Kind, tmdbId: number) {
-  return check(
+/**
+ * Favourites used to live only in `user_titles.favorite_rank`. The first time a phone with the account's
+ * history syncs, it makes those titles local favourites (in rank order) so the next upload keeps them.
+ * Returns whether the phone now owns the ranks.
+ */
+async function adoptServerFavorites(userId: string) {
+  const key = `favorites_adopted:${userId}`;
+  if (getSetting(key)) return true;
+  if (!hasPulled(userId)) return false;
+  const rows = check(
     await supabase
       .from('user_titles')
-      .select('status, favorite_rank')
-      .eq('user_id', me())
-      .eq('title_id', titleId(kind, tmdbId))
-      .maybeSingle()
-  ) as { status: Status; favorite_rank: number | null } | null;
-}
-
-/** Adds the title to the end of the best-of list, or takes it out. Returns the new rank. */
-export async function toggleFavorite(kind: Kind, tmdbId: number): Promise<number | null> {
-  const userId = me();
-  await pushLibrary(); // make sure the title row exists
-  const id = titleId(kind, tmdbId);
-  const current = await getMyTitle(kind, tmdbId);
-  if (!current) throw new Error('Add it to your shows or movies first.');
-
-  if (current.favorite_rank !== null) {
-    check(await supabase.from('user_titles').update({ favorite_rank: null }).eq('user_id', userId).eq('title_id', id));
-    return null;
-  }
-  const ranked = check(
-    await supabase
-      .from('user_titles')
-      .select('favorite_rank')
+      .select('title_id, favorite_rank')
       .eq('user_id', userId)
-      .like('title_id', `${kind}:%`)
       .not('favorite_rank', 'is', null)
-  ) as { favorite_rank: number }[];
-  if (ranked.length >= 10) throw new Error(`Your best-of already has 10 ${kind === 'tv' ? 'shows' : 'movies'}.`);
-  const rank = ranked.reduce((max, r) => Math.max(max, r.favorite_rank), 0) + 1;
-  check(await supabase.from('user_titles').update({ favorite_rank: rank }).eq('user_id', userId).eq('title_id', id));
-  return rank;
+      .order('favorite_rank')
+  ) as { title_id: string; favorite_rank: number }[];
+  const base = Date.now() - rows.length;
+  let adopted = 0;
+  for (const [i, r] of rows.entries()) {
+    const [kind, id] = r.title_id.split(':');
+    const local = kind === 'tv' ? await store.getShow(Number(id)) : await store.getMovie(Number(id));
+    if (local && local.favorited_at == null) {
+      await store.setFavorite(kind === 'tv' ? 'show' : 'movie', Number(id), true, base + i);
+      adopted++;
+    }
+  }
+  setSetting(key, '1');
+  if (adopted > 0) {
+    onChange(); // show them, and back them up with the history
+    scheduleSync();
+  }
+  return true;
 }
 
 // ---------- Public profiles ----------
