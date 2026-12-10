@@ -1,0 +1,334 @@
+[
+  {
+    "id": 9000000001,
+    "watched_at": "2022-02-18T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 1,
+      "title": "Episode 1",
+      "ids": {
+        "trakt": 5000001,
+        "tvdb": 8000001,
+        "imdb": null,
+        "tmdb": 3400001,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000002,
+    "watched_at": "2022-02-25T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 2,
+      "title": "Episode 2",
+      "ids": {
+        "trakt": 5000002,
+        "tvdb": 8000002,
+        "imdb": null,
+        "tmdb": 3400002,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000003,
+    "watched_at": "2022-03-04T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 3,
+      "title": "Episode 3",
+      "ids": {
+        "trakt": 5000003,
+        "tvdb": 8000003,
+        "imdb": null,
+        "tmdb": 3400003,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000004,
+    "watched_at": "2022-03-11T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 4,
+      "title": "Episode 4",
+      "ids": {
+        "trakt": 5000004,
+        "tvdb": 8000004,
+        "imdb": null,
+        "tmdb": 3400004,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000005,
+    "watched_at": "2022-03-18T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 5,
+      "title": "Episode 5",
+      "ids": {
+        "trakt": 5000005,
+        "tvdb": 8000005,
+        "imdb": null,
+        "tmdb": 3400005,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000006,
+    "watched_at": "2022-03-25T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 6,
+      "title": "Episode 6",
+      "ids": {
+        "trakt": 5000006,
+        "tvdb": 8000006,
+        "imdb": null,
+        "tmdb": 3400006,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000007,
+    "watched_at": "2022-04-01T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 7,
+      "title": "Episode 7",
+      "ids": {
+        "trakt": 5000007,
+        "tvdb": 8000007,
+        "imdb": null,
+        "tmdb": 3400007,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000008,
+    "watched_at": "2022-04-08T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 8,
+      "title": "Episode 8",
+      "ids": {
+        "trakt": 5000008,
+        "tvdb": 8000008,
+        "imdb": null,
+        "tmdb": 3400008,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000009,
+    "watched_at": "2022-04-15T07:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 9,
+      "title": "Episode 9",
+      "ids": {
+        "trakt": 5000009,
+        "tvdb": 8000009,
+        "imdb": null,
+        "tmdb": 3400009,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000010,
+    "watched_at": "2025-01-10T21:00:00.000Z",
+    "action": "watch",
+    "type": "episode",
+    "episode": {
+      "season": 1,
+      "number": 1,
+      "title": "Good News About Hell",
+      "ids": {
+        "trakt": 5000001,
+        "tvdb": 8000001,
+        "imdb": null,
+        "tmdb": 3400001,
+        "tvrage": null
+      }
+    },
+    "show": {
+      "title": "Severance",
+      "year": 2022,
+      "ids": {
+        "trakt": 154997,
+        "slug": "severance",
+        "tvdb": 371980,
+        "imdb": "tt11280740",
+        "tmdb": 95396,
+        "tvrage": null
+      }
+    }
+  },
+  {
+    "id": 9000000011,
+    "watched_at": "2010-07-25T20:30:00.000Z",
+    "action": "watch",
+    "type": "movie",
+    "movie": {
+      "title": "Inception",
+      "year": 2010,
+      "ids": {
+        "trakt": 16662,
+        "slug": "inception-2010",
+        "imdb": "tt1375666",
+        "tmdb": 27205
+      }
+    }
+  },
+  {
+    "id": 9000000012,
+    "watched_at": "2019-03-03T20:30:00.000Z",
+    "action": "checkin",
+    "type": "movie",
+    "movie": {
+      "title": "A Movie That Does Not Exist",
+      "year": 2015,
+      "ids": {
+        "trakt": 1,
+        "slug": "a-movie-that-does-not-exist-2015",
+        "imdb": null,
+        "tmdb": 999999902
+      }
+    }
+  }
+]

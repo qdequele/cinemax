@@ -22,6 +22,10 @@ account, friends and public profile live in Supabase.
 - **Backup**: every followed show, watched episode and saved movie is synced to your account, so a new
   phone or a reinstall gets the whole history back at sign-in. When two phones disagree, the newest change
   wins. Settings shows what is backed up and has a Sync now button.
+- **Import history** (Settings → Import history): bring the followed shows, watched episodes and movies
+  from a TV Time data export (the zip from a GDPR data request) or a Trakt export (zip or JSON files),
+  with the original watch dates. A preview shows what was found and what isn't in the catalogue before
+  anything is added. Imported items are backed up like any other change.
 
 ## Setup
 
@@ -71,6 +75,10 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
   choose how many days to apply (0 refreshes only the lists). It needs three repository secrets: `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY`.
   `TMDB_LANGUAGE` is an optional repository variable. GitHub pauses scheduled workflows after 60 days
   without activity in a public repository; re-enable it from the Actions tab if that happens.
+- **TVDB and IMDb ids:** each title's document carries `imdb_id` (and `tvdb_id` for shows), both
+  filterable, so Import history can match TV Time exports (TVDB ids) and Trakt exports exactly.
+  Documents imported before these fields existed don't have them until the title is imported again
+  (a full import, or `--changes` as titles change); until then, shows are matched by title and year.
 - **Embeddings:** if the index has an embedder, Meilisearch embeds every new title through it, so it
   keeps indexing for a while after the script ends.
 
@@ -94,7 +102,10 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 | `src/lib/queries.ts` | React Query hooks; every write invalidates `['db']` so the UI updates |
 | `src/app/(tabs)/` | Shows, Movies, Discover, Profile tabs (native tab bar) |
 | `src/app/show/[id].tsx`, `src/app/movie/[id].tsx` | Detail pages |
-| `src/app/settings.tsx` | Backup status and Sync now, refresh all shows |
+| `src/app/settings.tsx` | Backup status and Sync now, refresh all shows, Import history |
+| `src/app/import.tsx` | Import history screen: pick an export, preview, import with progress |
+| `src/lib/import/` | Export readers (`tvtime.ts`, `trakt.ts`, zip and CSV in `read.ts`, `csv.ts`), catalogue matching (`match.ts`) and the batched write into SQLite (`apply.ts`) |
+| `fixtures/import/` | Sample TV Time and Trakt exports for testing; `node fixtures/import/build.mjs` rebuilds them |
 | `scripts/meili-import.mjs` | Fills the catalogue from TMDB |
 | `src/components/` | Shared UI |
 
