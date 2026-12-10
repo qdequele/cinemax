@@ -10,6 +10,7 @@ import { Button, CheckButton, ErrorState, Icon, Loading, ProgressBar, T } from '
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { EpisodeRow } from '@/lib/db';
 import { episodeCode, formatDate, todayISO, year } from '@/lib/format';
+import { unwatchedBefore } from '@/lib/progress';
 import {
   useArchiveShow,
   useFollowShow,
@@ -221,6 +222,28 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
     ]);
   };
 
+  // Marking a season watched offers to mark the unwatched episodes of earlier seasons too.
+  const markSeason = (n: number, unwatched: EpisodeRow[]) => {
+    const earlier = unwatchedBefore(
+      episodes.map((e) => ({ ...e, watched: !!e.watched_at })),
+      n,
+      today
+    );
+    if (n === 0 || earlier.length === 0) return mark(unwatched, true);
+    const seasonsBefore = new Set(earlier.map((e) => e.season)).size;
+    Alert.alert(
+      `Mark season ${n} as watched`,
+      `You also have ${earlier.length} unwatched episode${earlier.length > 1 ? 's' : ''} in ${
+        seasonsBefore > 1 ? `${seasonsBefore} earlier seasons` : 'an earlier season'
+      }. Mark ${seasonsBefore > 1 ? 'them' : 'it'} as watched too?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: `Only season ${n}`, onPress: () => mark(unwatched, true) },
+        { text: `Seasons 1–${n}`, onPress: () => mark([...earlier, ...unwatched], true) },
+      ]
+    );
+  };
+
   return (
     <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
       <T variant="section">Episodes</T>
@@ -249,9 +272,9 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
                   onPress={() =>
                     complete
                       ? mark(airedEps, false)
-                      : mark(
-                          airedEps.filter((e) => !e.watched_at),
-                          true
+                      : markSeason(
+                          n,
+                          airedEps.filter((e) => !e.watched_at)
                         )
                   }
                 />
