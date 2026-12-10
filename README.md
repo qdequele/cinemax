@@ -36,8 +36,16 @@ account, friends and public profile live in Supabase.
   anything is added. Imported items are backed up like any other change.
 - **Episode reminders**: a notification when a new episode of a show you follow comes out; tap it to open
   the show. See below.
+- **Accounts**: sign in with Apple (iOS) or with a code sent by email, then pick a username. A password
+  can be added from the profile. Apple shares your name only on the first sign-in; it becomes the profile
+  name if you have none.
 
 ## Setup
+
+Sign in with Apple needs, once: the Apple provider turned on in Supabase (Authentication → Sign In /
+Providers → Apple, with `com.qdequele.Cinemax` under Client IDs; no secret key is needed for sign-in
+from the app), and a build from your Mac after the capability was added, so Expo can add Sign in with
+Apple to the App ID and the provisioning profile (see TestFlight below).
 
 1. Copy `.env.example` to `.env` and fill it in: the Meilisearch host and search-only key, and the
    Supabase URL and publishable key for the app; the Meilisearch admin key and a TMDB key for the

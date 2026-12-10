@@ -4,6 +4,9 @@
  * The phone works from its own SQLite copy. Supabase keeps the full watch history (history.ts), so other
  * phones and reinstalls get it back, and one row per title and status for profiles, friends and recommendations.
  */
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+
 import * as store from './db';
 import { getSetting, setSetting } from './db';
 import { hasPulled, syncHistory } from './history';
@@ -106,6 +109,42 @@ export async function verifyEmailLink(link: string) {
   const type = param('type') === 'magiclink' ? 'magiclink' : param('type') === 'signup' ? 'signup' : 'email';
   const { error } = await supabase.auth.verifyOtp({ token_hash: decodeURIComponent(token), type });
   if (error) throw new Error(error.message);
+}
+
+// ---------- Sign in with Apple (iOS) ----------
+
+/**
+ * Signs in with the Apple ID on the phone, creating the account the first time. Apple signs a token that
+ * Supabase checks; the nonce ties that token to this sign-in. Returns false if the user cancelled.
+ * Apple only shares the name on the first sign-in, so it becomes the profile name if there is none yet.
+ */
+export async function signInWithApple(): Promise<boolean> {
+  const nonce = Crypto.randomUUID();
+  let credential: AppleAuthentication.AppleAuthenticationCredential;
+  try {
+    credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      nonce: await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce),
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return false;
+    // Most often the phone isn't signed in to an Apple Account (always the case on a fresh simulator).
+    throw new Error(
+      `Apple couldn't sign you in (${(e as Error).message}). Check that this iPhone is signed in to an Apple Account in Settings, or use your email.`
+    );
+  }
+  if (!credential.identityToken) throw new Error('Apple did not return a sign-in token. Try again.');
+  const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'apple', token: credential.identityToken, nonce });
+  if (error) throw new Error(error.message);
+
+  const name = credential.fullName
+    ? AppleAuthentication.formatFullName(credential.fullName).trim().slice(0, 50)
+    : '';
+  if (name && data.user) {
+    // Best effort: the user can still type a name when picking a username.
+    await supabase.from('profiles').update({ display_name: name }).eq('id', data.user.id).is('display_name', null);
+  }
+  return true;
 }
 
 // ---------- Password sign-in ----------

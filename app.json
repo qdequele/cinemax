@@ -12,7 +12,8 @@
       "bundleIdentifier": "com.qdequele.Cinemax",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -44,7 +45,8 @@
           "color": "#C6F432",
           "enableRemoteNotifications": false
         }
-      ]
+      ],
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true,
