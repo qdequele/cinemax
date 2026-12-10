@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { TitleRow } from '@/components/title-row';
 import { Icon, ScreenTitle, T, useTabInsets, type IconName } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { splitMinutes } from '@/lib/format';
-import { useStats } from '@/lib/queries';
+import { useFavorites, useStats } from '@/lib/queries';
 import { useFriendships, useInbox, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
 
@@ -40,6 +41,8 @@ export default function ProfileScreen() {
         </View>
       </View>
 
+      <Favorites />
+
       <AccountSection />
 
       <View style={styles.list}>
@@ -51,6 +54,37 @@ export default function ProfileScreen() {
         Show and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
       </T>
     </ScrollView>
+  );
+}
+
+/** Favourite shows and movies, in the order they were added: the same list as the public profile's. */
+function Favorites() {
+  const { data } = useFavorites();
+  const toRef = (f: NonNullable<typeof data>[number]) => ({
+    kind: f.kind === 'show' ? ('tv' as const) : ('movie' as const),
+    tmdb_id: f.id,
+    name: f.name,
+    poster_path: f.poster_path,
+    year: f.date && /^\d{4}/.test(f.date) ? Number(f.date.slice(0, 4)) : null,
+    rating: f.rating,
+  });
+  const shows = (data ?? []).filter((f) => f.kind === 'show').map(toRef);
+  const movies = (data ?? []).filter((f) => f.kind === 'movie').map(toRef);
+
+  if (!data) return null;
+  if (shows.length + movies.length === 0) {
+    return (
+      <View style={[styles.section, { marginTop: Spacing.xl, gap: Spacing.xs }]}>
+        <T variant="section">Favourites</T>
+        <T variant="caption">Tap the heart on a show or movie you follow to add it here and to your public profile.</T>
+      </View>
+    );
+  }
+  return (
+    <View style={{ marginTop: Spacing.xl, gap: Spacing.xl }}>
+      <TitleRow title="Favourite shows" items={shows} ranked />
+      <TitleRow title="Favourite movies" items={movies} ranked />
+    </View>
   );
 }
 

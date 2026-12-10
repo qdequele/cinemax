@@ -40,6 +40,7 @@ const ICONS = {
   eye: { ios: 'eye', android: 'visibility' },
   eyeFill: { ios: 'eye.fill', android: 'visibility' },
   star: { ios: 'star.fill', android: 'star' },
+  starEmpty: { ios: 'star', android: 'star_border' },
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
   more: { ios: 'ellipsis.circle', android: 'more_horiz' },
   key: { ios: 'key.fill', android: 'key' },

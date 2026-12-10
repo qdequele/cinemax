@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { Stars } from '@/components/marks';
 import { Poster, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import type { ProfileTitle, TitleRef } from '@/lib/cloud';
@@ -16,7 +17,7 @@ export function TitleRow({
   ranked,
 }: {
   title: string;
-  items: (TitleRef | ProfileTitle)[];
+  items: ((TitleRef & { rating?: number | null }) | ProfileTitle)[];
   ranked?: boolean;
 }) {
   if (items.length === 0) return null;
@@ -44,9 +45,15 @@ export function TitleRow({
             <T variant="caption" numberOfLines={1} style={{ marginTop: 6, color: Colors.text }}>
               {item.name}
             </T>
-            <T variant="caption" numberOfLines={1}>
-              {progressLabel(item)}
-            </T>
+            {'rating' in item && item.rating ? (
+              <View style={{ marginTop: 3 }}>
+                <Stars value={item.rating} size={11} />
+              </View>
+            ) : (
+              <T variant="caption" numberOfLines={1}>
+                {progressLabel(item)}
+              </T>
+            )}
           </Pressable>
         )}
       />

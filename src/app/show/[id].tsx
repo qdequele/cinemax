@@ -4,6 +4,7 @@ import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DetailHeader } from '@/components/detail-header';
+import { EpisodeReactions, RatingRow, ReactionPrompt, askReaction, reactionOf } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
 import { Button, CheckButton, ErrorState, Icon, Loading, ProgressBar, T } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
@@ -49,7 +50,7 @@ export default function ShowScreen() {
   ];
 
   return (
-    <>
+    <View style={{ flex: 1 }}>
       <Stack.Screen
         options={{
           headerRight: followed ? () => <ShowMenu id={id} name={show.name} archived={!!local.data?.archived} /> : undefined,
@@ -76,7 +77,7 @@ export default function ShowScreen() {
             />
           )}
           <SocialActions
-            inLibrary={followed}
+            favorite={followed ? !!local.data?.favorited_at : null}
             title={{
               kind: 'tv',
               tmdb_id: id,
@@ -86,6 +87,7 @@ export default function ShowScreen() {
               year: firstAirDate ? Number(firstAirDate.slice(0, 4)) : null,
             }}
           />
+          {followed ? <RatingRow kind="show" id={id} rating={local.data?.rating ?? null} /> : null}
           {show.overview ? <Overview text={show.overview} /> : null}
         </DetailHeader>
 
@@ -107,7 +109,8 @@ export default function ShowScreen() {
           </View>
         ) : null}
       </ScrollView>
-    </>
+      <ReactionPrompt bottom={insets.bottom + Spacing.lg} />
+    </View>
   );
 }
 
@@ -256,7 +259,18 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
             </Pressable>
             {isOpen
               ? eps.map((ep) => (
-                  <EpisodeItem key={ep.id} ep={ep} today={today} onToggle={() => mark([ep], !ep.watched_at)} onLongPress={() => markUpTo(ep)} />
+                  <EpisodeItem
+                    key={ep.id}
+                    ep={ep}
+                    today={today}
+                    onToggle={() =>
+                      setWatched.mutate(
+                        { showId, episodeIds: [ep.id], watched: !ep.watched_at },
+                        { onSuccess: () => (ep.watched_at ? undefined : askReaction(ep.id, episodeCode(ep.season, ep.number))) }
+                      )
+                    }
+                    onLongPress={() => markUpTo(ep)}
+                  />
                 ))
               : null}
           </View>
@@ -279,6 +293,7 @@ function EpisodeItem({
 }) {
   const [expanded, setExpanded] = useState(false);
   const isAired = !!ep.air_date && ep.air_date <= today;
+  const reaction = reactionOf(ep.reaction);
   return (
     <Pressable style={styles.episode} onPress={() => setExpanded(!expanded)}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -296,7 +311,17 @@ function EpisodeItem({
             {ep.overview}
           </T>
         ) : null}
+        {expanded && ep.watched_at ? (
+          <View style={{ marginTop: Spacing.sm }}>
+            <EpisodeReactions episodeId={ep.id} value={ep.reaction} />
+          </View>
+        ) : null}
       </View>
+      {reaction && !expanded ? (
+        <T style={{ fontSize: 18 }} accessibilityLabel={`Your reaction: ${reaction.label}`}>
+          {reaction.emoji}
+        </T>
+      ) : null}
       {isAired ? (
         <CheckButton checked={!!ep.watched_at} onPress={onToggle} onLongPress={onLongPress} />
       ) : (

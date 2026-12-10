@@ -28,22 +28,6 @@ export function usePublicProfile(username: string) {
   });
 }
 
-export function useMyTitle(kind: cloud.Kind, tmdbId: number, enabled: boolean) {
-  const { session } = useSession();
-  return useQuery({
-    queryKey: ['cloud', 'title', kind, tmdbId],
-    queryFn: () => cloud.getMyTitle(kind, tmdbId),
-    enabled: !!session && enabled,
-  });
-}
-
-export function useToggleFavorite() {
-  return useMutation({
-    mutationFn: ({ kind, tmdbId }: { kind: cloud.Kind; tmdbId: number }) => cloud.toggleFavorite(kind, tmdbId),
-    onSuccess: refresh,
-  });
-}
-
 export function useFriendships() {
   const { session } = useSession();
   return useQuery({ queryKey: ['cloud', 'friends'], queryFn: cloud.getFriendships, enabled: !!session });
