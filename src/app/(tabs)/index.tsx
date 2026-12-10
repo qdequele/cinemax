@@ -14,10 +14,9 @@ import {
   T,
   useTabInsets,
 } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Colors, Spacing } from '@/constants/theme';
 import { episodeCode, formatDay, relativeDays } from '@/lib/format';
 import { useMyShows, useRefreshAll, useSetWatched, useUpcoming, useWatchNext } from '@/lib/queries';
-import { getApiKey } from '@/lib/tmdb';
 
 type Tab = 'next' | 'upcoming' | 'all';
 
@@ -61,18 +60,8 @@ function NoShows() {
     <EmptyState
       icon="tv"
       title="No shows yet"
-      message={
-        getApiKey()
-          ? 'Find the shows you watch and add them here to track every episode.'
-          : 'Add your TMDB API key first, then find the shows you watch.'
-      }
-      action={
-        getApiKey() ? (
-          <Button title="Discover shows" icon="search" onPress={() => router.navigate('/discover')} />
-        ) : (
-          <Button title="Add API key" icon="key" onPress={() => router.push('/settings')} />
-        )
-      }
+      message="Find the shows you watch and add them here to track every episode."
+      action={<Button title="Discover shows" icon="search" onPress={() => router.navigate('/discover')} />}
     />
   );
 }
@@ -97,7 +86,7 @@ function WatchNext({ refreshControl, bottom }: ListProps) {
       data={data}
       keyExtractor={(item) => String(item.id)}
       refreshControl={refreshControl}
-      contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom, gap: Spacing.md }}
+      contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom }}
       renderItem={({ item }) => (
         <Pressable onPress={() => router.push(`/show/${item.id}`)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}>
           <Poster path={item.poster_path} width={64} label={item.name} />
@@ -105,7 +94,9 @@ function WatchNext({ refreshControl, bottom }: ListProps) {
             <T variant="heading" numberOfLines={1}>
               {item.name}
             </T>
-            <T style={{ color: Colors.accent, fontWeight: '700' }}>{episodeCode(item.season, item.number)}</T>
+            <T style={{ color: Colors.accent, fontWeight: '600', letterSpacing: 0.5, fontVariant: ['tabular-nums'] }}>
+              {episodeCode(item.season, item.number)}
+            </T>
             <T variant="caption" numberOfLines={1}>
               {item.ep_name || `Episode ${item.number}`}
             </T>
@@ -217,14 +208,14 @@ function AllShows({ refreshControl, bottom }: ListProps) {
 }
 
 const styles = StyleSheet.create({
+  // Frame lists are rows on the page, divided by hairlines, not filled cards.
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: Spacing.md,
-    padding: Spacing.sm,
-    paddingRight: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
+    gap: Spacing.lg,
+    paddingVertical: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
   },
   dayHeader: {
     flexDirection: 'row',

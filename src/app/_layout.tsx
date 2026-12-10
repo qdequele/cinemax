@@ -1,14 +1,19 @@
+import { InstrumentSerif_400Regular_Italic } from '@expo-google-fonts/instrument-serif';
+import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Appearance } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { Colors, Fonts } from '@/constants/theme';
+import { syncNow } from '@/lib/cloud';
 import { invalidateDb, queryClient } from '@/lib/queries';
+import { useMyProfile } from '@/lib/social';
+import { supabaseConfigured, useSession } from '@/lib/supabase';
 import { refreshStaleShows } from '@/lib/sync';
-import { getApiKey } from '@/lib/tmdb';
 
 SplashScreen.preventAutoHideAsync();
 // The app is dark-only; make native chrome (tab bar, alerts, keyboard) match.
@@ -30,7 +35,6 @@ const theme = {
 function useBackgroundRefresh() {
   useEffect(() => {
     const run = () => {
-      if (!getApiKey()) return;
       refreshStaleShows()
         .then((n) => (n > 0 ? invalidateDb() : undefined))
         .catch(() => {});
@@ -46,29 +50,87 @@ function useBackgroundRefresh() {
   }, []);
 }
 
+/**
+ * Whether the app may open: you need an account with a username. Without a Supabase project
+ * (a local dev build with no keys) the app opens as before.
+ */
+function useAccess() {
+  const { session, loading } = useSession();
+  const profile = useMyProfile();
+  if (!supabaseConfigured) return { ready: true, open: true };
+  if (loading) return { ready: false, open: false };
+  if (!session) return { ready: true, open: false };
+  // While the profile loads, stay on the sign-in screen so a new account never sees the app before picking a
+  // username. Offline, the query is paused rather than fetching: let a signed-in user in.
+  if (profile.isPending) return { ready: profile.fetchStatus !== 'fetching', open: profile.fetchStatus !== 'fetching' };
+  return { ready: true, open: profile.isError || !!profile.data?.username };
+}
+
+function RootStack() {
+  const { ready, open } = useAccess();
+  // A font that fails to load falls back to the system font: never keep the splash up for it.
+  const [fontsLoaded, fontError] = useFonts({
+    InstrumentSerif_400Regular_Italic,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
+  const fontsDone = fontsLoaded || !!fontError;
+  useEffect(() => {
+    if (ready && fontsDone) SplashScreen.hideAsync();
+  }, [ready, fontsDone]);
+  if (!fontsDone) return null; // the splash screen is still up
+
+  return (
+    <Stack
+      screenOptions={{
+        headerTintColor: Colors.text,
+        headerStyle: { backgroundColor: Colors.background },
+        headerTitleStyle: { fontFamily: Fonts.semibold, color: Colors.text },
+        headerShadowVisible: false,
+        headerBackButtonDisplayMode: 'minimal',
+        contentStyle: { backgroundColor: Colors.background },
+      }}>
+      <Stack.Protected guard={open}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="show/[id]" options={{ headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, title: '', scrollEdgeEffects: { top: 'hidden' } }} />
+        <Stack.Screen name="movie/[id]" options={{ headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, title: '', scrollEdgeEffects: { top: 'hidden' } }} />
+        <Stack.Screen name="settings" options={{ presentation: 'modal', title: 'Settings' }} />
+        <Stack.Screen name="profile-edit" options={{ presentation: 'modal', title: 'Edit profile' }} />
+        <Stack.Screen name="password" options={{ presentation: 'modal', title: 'Password' }} />
+        <Stack.Screen name="recommend" options={{ presentation: 'modal', title: 'Recommend' }} />
+        <Stack.Screen name="u/[username]" options={{ title: '' }} />
+        <Stack.Screen name="friends" options={{ title: 'Friends' }} />
+        <Stack.Screen name="inbox" options={{ title: 'Recommendations' }} />
+        <Stack.Screen name="bulk-seen" options={{ title: 'Already seen' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!open}>
+        <Stack.Screen name="sign-in" options={{ title: 'Sign in', gestureEnabled: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
+
+/** Syncs the watch history as soon as a session is there: on launch, and right after signing in. */
+function useHistorySync() {
+  const { session } = useSession();
+  const userId = session?.user.id;
+  useEffect(() => {
+    if (userId) syncNow().catch((e) => console.warn('Sync failed', e));
+  }, [userId]);
+}
+
 export default function RootLayout() {
   useBackgroundRefresh();
-  useEffect(() => {
-    SplashScreen.hideAsync();
-  }, []);
+  useHistorySync();
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
-        <Stack
-          screenOptions={{
-            headerTintColor: Colors.text,
-            headerStyle: { backgroundColor: Colors.background },
-            headerShadowVisible: false,
-            headerBackButtonDisplayMode: 'minimal',
-            contentStyle: { backgroundColor: Colors.background },
-          }}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="show/[id]" options={{ headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, title: '', scrollEdgeEffects: { top: 'hidden' } }} />
-          <Stack.Screen name="movie/[id]" options={{ headerTransparent: true, headerStyle: { backgroundColor: 'transparent' }, title: '', scrollEdgeEffects: { top: 'hidden' } }} />
-          <Stack.Screen name="settings" options={{ presentation: 'modal', title: 'Settings' }} />
-        </Stack>
+        <RootStack />
       </ThemeProvider>
     </QueryClientProvider>
   );

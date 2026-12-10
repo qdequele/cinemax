@@ -1,0 +1,49 @@
+# Keeps the Meilisearch catalogue in step with TMDB (scripts/meili-import.mjs):
+#   - every 6 hours, rewrites the Discover lists (trending, popular, upcoming): --lists
+#   - once a day, updates the titles TMDB changed, with their seasons and episodes, and removes the
+#     ones it deleted: --changes (this also rewrites the lists)
+# Needs three repository secrets: MEILI_HOST, MEILI_ADMIN_KEY and TMDB_API_KEY.
+# Optional repository variable: TMDB_LANGUAGE (default fr-FR).
+name: Search index changes
+
+on:
+  schedule:
+    - cron: '30 6 * * *' # every day at 06:30 UTC: changes
+    - cron: '0 */6 * * *' # every 6 hours: lists only
+  workflow_dispatch:
+    inputs:
+      days:
+        description: How many days of TMDB changes to apply (0 = only the Discover lists)
+        default: '2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: search-index
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The script only uses Node's built-ins, so there is nothing to install.
+      # Two days, not one: a missed or late run never leaves a gap, and applying a change twice is harmless.
+      - run: |
+          if [ "$SCHEDULE" = '0 */6 * * *' ] || [ "$DAYS" = '0' ]; then
+            node scripts/meili-import.mjs --lists
+          else
+            node scripts/meili-import.mjs --changes "$DAYS"
+          fi
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          DAYS: ${{ inputs.days || '2' }}
+          MEILI_HOST: ${{ secrets.MEILI_HOST }}
+          MEILI_ADMIN_KEY: ${{ secrets.MEILI_ADMIN_KEY }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TMDB_LANGUAGE: ${{ vars.TMDB_LANGUAGE || 'fr-FR' }}

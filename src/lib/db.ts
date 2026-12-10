@@ -5,6 +5,8 @@
  * - `watched_episodes` holds watch history, keyed by TMDB episode id, kept apart from `episodes`
  *   so that a metadata refresh can never wipe it.
  * - `movies` holds the watchlist (watched_at NULL) and watched movies.
+ * - `sync_outbox` lists what changed since the last upload to Supabase (see history.ts). Every change to
+ *   shows followed, episodes watched or movies saved goes through a function here that records it.
  */
 import * as SQLite from 'expo-sqlite';
 
@@ -64,6 +66,16 @@ const MIGRATIONS: string[] = [
     watched_at INTEGER
   );
   `,
+  // v2: changes waiting to be uploaded. The row says what changed; its current state is read at upload time.
+  `
+  CREATE TABLE IF NOT EXISTS sync_outbox (
+    kind TEXT NOT NULL,
+    tmdb_id INTEGER NOT NULL,
+    show_id INTEGER,
+    changed_at INTEGER NOT NULL,
+    PRIMARY KEY (kind, tmdb_id)
+  );
+  `,
 ];
 
 function migrate() {
@@ -89,6 +101,24 @@ export function getSetting(key: string): string | undefined {
 export function setSetting(key: string, value: string | null) {
   if (value === null || value === '') db.runSync('DELETE FROM settings WHERE key = ?', key);
   else db.runSync('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, value);
+}
+
+// ---------- Changes to upload ----------
+
+export type OutboxKind = 'show' | 'episode' | 'movie';
+
+/** Records that an item changed, so the next sync uploads its current state. */
+export function touch(kind: OutboxKind, tmdbId: number, showId: number | null = null, at = Date.now()) {
+  return db.runAsync(
+    `INSERT INTO sync_outbox (kind, tmdb_id, show_id, changed_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT(kind, tmdb_id) DO UPDATE SET
+       changed_at = MAX(sync_outbox.changed_at, excluded.changed_at),
+       show_id = COALESCE(excluded.show_id, sync_outbox.show_id)`,
+    kind,
+    tmdbId,
+    showId,
+    at
+  );
 }
 
 // ---------- Row types ----------
@@ -228,14 +258,20 @@ export async function isFollowing(showId: number) {
 
 export async function unfollowShow(showId: number) {
   await db.withTransactionAsync(async () => {
+    const watched = await db.getAllAsync<{ episode_id: number }>('SELECT episode_id FROM watched_episodes WHERE show_id = ?', showId);
+    await touch('show', showId);
+    for (const w of watched) await touch('episode', w.episode_id, showId);
     await db.runAsync('DELETE FROM shows WHERE id = ?', showId);
     await db.runAsync('DELETE FROM episodes WHERE show_id = ?', showId);
     await db.runAsync('DELETE FROM watched_episodes WHERE show_id = ?', showId);
   });
 }
 
-export function setArchived(showId: number, archived: boolean) {
-  return db.runAsync('UPDATE shows SET archived = ? WHERE id = ?', archived ? 1 : 0, showId);
+export async function setArchived(showId: number, archived: boolean) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('UPDATE shows SET archived = ? WHERE id = ?', archived ? 1 : 0, showId);
+    await touch('show', showId);
+  });
 }
 
 // ---------- Watch state ----------
@@ -255,6 +291,7 @@ export async function setEpisodesWatched(showId: number, episodeIds: number[], w
       } else {
         await db.runAsync('DELETE FROM watched_episodes WHERE episode_id = ?', id);
       }
+      await touch('episode', id, showId, now);
     }
   });
 }
@@ -271,9 +308,9 @@ export function getMovies(kind: 'watchlist' | 'watched') {
     : db.getAllAsync<MovieRow>('SELECT * FROM movies WHERE watched_at IS NOT NULL ORDER BY watched_at DESC');
 }
 
-export function upsertMovie(m: Omit<MovieRow, 'added_at' | 'watched_at'>, watched: boolean | null) {
+export async function upsertMovie(m: Omit<MovieRow, 'added_at' | 'watched_at'>, watched: boolean | null) {
   const now = Date.now();
-  return db.runAsync(
+  await db.runAsync(
     `INSERT INTO movies (id, title, poster_path, backdrop_path, overview, release_date, runtime, added_at, watched_at)
      VALUES ($id, $title, $poster, $backdrop, $overview, $release, $runtime, $now, $watched)
      ON CONFLICT(id) DO UPDATE SET
@@ -293,10 +330,14 @@ export function upsertMovie(m: Omit<MovieRow, 'added_at' | 'watched_at'>, watche
       $keep: watched === null ? 1 : 0,
     }
   );
+  await touch('movie', m.id, null, now);
 }
 
-export function removeMovie(id: number) {
-  return db.runAsync('DELETE FROM movies WHERE id = ?', id);
+export async function removeMovie(id: number) {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM movies WHERE id = ?', id);
+    await touch('movie', id);
+  });
 }
 
 // ---------- Stats ----------

@@ -1,71 +1,88 @@
-import { router } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
+import { useQuery } from '@tanstack/react-query';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { Button, T } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
-import { getSetting, setSetting } from '@/lib/db';
-import { queryClient, useRefreshAll } from '@/lib/queries';
-import { getLanguage } from '@/lib/tmdb';
+import { Button, HeaderClose, T } from '@/components/ui';
+import { Colors, Spacing } from '@/constants/theme';
+import { syncNow } from '@/lib/cloud';
+import { backedUpCounts, pendingChanges, useSyncStatus } from '@/lib/history';
+import { useRefreshAll } from '@/lib/queries';
 
-export default function SettingsScreen() {
-  const [key, setKey] = useState(getSetting('tmdb_key') ?? '');
-  const [language, setLanguage] = useState(getSetting('language') ?? '');
-  const refreshAll = useRefreshAll();
-  const fromEnv = !!process.env.EXPO_PUBLIC_TMDB_TOKEN;
+const n = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString()} ${count === 1 ? one : many}`;
 
-  const save = () => {
-    setSetting('tmdb_key', key.trim() || null);
-    setSetting('language', language.trim() || null);
-    // Anything fetched with the old key or language is now stale.
-    queryClient.removeQueries({ queryKey: ['tmdb'] });
-    if (router.canGoBack()) router.back();
-  };
+function ago(time: number) {
+  const minutes = Math.round((Date.now() - time) / 60_000);
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  return hours < 24 ? `${hours} h ago` : new Date(time).toLocaleDateString();
+}
+
+function Backup() {
+  const status = useSyncStatus();
+  const [syncing, setSyncing] = useState(false);
+  // Re-read after each sync: lastSyncedAt is part of the key.
+  const counts = useQuery({ queryKey: ['cloud', 'backup', status.lastSyncedAt], queryFn: backedUpCounts });
+  const pending = useQuery({ queryKey: ['db', 'pending', status.lastSyncedAt, status.running], queryFn: pendingChanges });
+
+  const lines: string[] = [];
+  if (counts.data) {
+    lines.push(
+      `${n(counts.data.episodes, 'episode')}, ${n(counts.data.shows, 'show')} and ${n(counts.data.movies, 'movie')} backed up.`
+    );
+  }
+  if (status.running) lines.push('Syncing…');
+  else if (status.lastSyncedAt) lines.push(`Last synced ${ago(status.lastSyncedAt)}.`);
+  if (pending.data) lines.push(`${n(pending.data, 'change')} waiting to upload.`);
 
   return (
-    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-      <View style={styles.group}>
-        <T variant="label">TMDB API key</T>
-        <T variant="caption">
-          Cinemax loads shows and movies from The Movie Database. Create a free account, then paste your “API Read Access
-          Token” (or v3 API key) here.{fromEnv ? ' A key from the app build is used when this field is empty.' : ''}
+    <View style={styles.group}>
+      <T variant="label">Backup</T>
+      <T variant="caption">
+        Everything you watch is saved to your account, so a new phone or a reinstall gets it all back when you sign in.
+      </T>
+      {lines.map((line) => (
+        <T key={line} variant="caption" color={Colors.text}>
+          {line}
         </T>
-        <TextInput
-          value={key}
-          onChangeText={setKey}
-          placeholder="eyJhbGciOiJIUzI1NiJ9…"
-          placeholderTextColor={Colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          secureTextEntry
-          style={styles.input}
-        />
-        <Button
-          title="Get a key at themoviedb.org"
-          kind="ghost"
-          onPress={() => WebBrowser.openBrowserAsync('https://www.themoviedb.org/settings/api')}
-        />
-      </View>
-
-      <View style={styles.group}>
-        <T variant="label">Language</T>
-        <T variant="caption">
-          Titles and summaries language, as a code like fr-FR or en-US. Currently: {getLanguage()}.
+      ))}
+      {status.error && !status.running ? (
+        <T variant="caption" color={Colors.danger}>
+          Last sync failed: {status.error}
         </T>
-        <TextInput
-          value={language}
-          onChangeText={setLanguage}
-          placeholder="Device language"
-          placeholderTextColor={Colors.textMuted}
-          autoCapitalize="none"
-          autoCorrect={false}
-          style={styles.input}
-        />
-      </View>
+      ) : null}
+      <Button
+        title="Sync now"
+        icon="refresh"
+        kind="secondary"
+        loading={syncing || status.running}
+        onPress={async () => {
+          setSyncing(true);
+          try {
+            await syncNow();
+          } catch (e) {
+            Alert.alert('Sync failed', e instanceof Error ? e.message : String(e));
+          } finally {
+            setSyncing(false);
+          }
+        }}
+      />
+    </View>
+  );
+}
 
-      <Button title="Save" onPress={save} />
+export default function SettingsScreen() {
+  const refreshAll = useRefreshAll();
 
+  return (
+    <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled" keyboardDismissMode="interactive">
+      <Stack.Screen
+        options={{
+          headerRight: () => <HeaderClose />,
+        }}
+      />
+      <Backup />
       <View style={styles.group}>
         <T variant="label">Data</T>
         <T variant="caption">Re-download episode lists and air dates for every show you follow.</T>
@@ -76,7 +93,7 @@ export default function SettingsScreen() {
           loading={refreshAll.isPending}
           onPress={() =>
             refreshAll.mutate(true, {
-              onSuccess: (n) => Alert.alert('Done', `${n} show${n === 1 ? '' : 's'} refreshed.`),
+              onSuccess: (count) => Alert.alert('Done', `${count} show${count === 1 ? '' : 's'} refreshed.`),
               onError: (e) => Alert.alert('Refresh failed', e.message),
             })
           }
@@ -89,12 +106,4 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { padding: Spacing.lg, gap: Spacing.xl },
   group: { gap: Spacing.sm },
-  input: {
-    color: Colors.text,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.md,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 12,
-    fontSize: 15,
-  },
 });

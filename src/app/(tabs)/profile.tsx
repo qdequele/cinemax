@@ -1,10 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
-import { Icon, ScreenTitle, T, useTabInsets } from '@/components/ui';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { Icon, ScreenTitle, T, useTabInsets, type IconName } from '@/components/ui';
+import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { splitMinutes } from '@/lib/format';
 import { useStats } from '@/lib/queries';
+import { useFriendships, useInbox, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
+import { supabaseConfigured, useSession } from '@/lib/supabase';
 
 export default function ProfileScreen() {
   const insets = useTabInsets();
@@ -38,16 +40,100 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <Pressable style={({ pressed }) => [styles.settingsRow, pressed && { opacity: 0.7 }]} onPress={() => router.push('/settings')}>
-        <Icon name="key" size={18} color={Colors.textSecondary} />
-        <T style={{ flex: 1 }}>Settings</T>
-        <Icon name="chevronRight" size={14} color={Colors.textMuted} />
-      </Pressable>
+      <AccountSection />
+
+      <View style={styles.list}>
+        <Row icon="grid" label="Mark what you’ve already seen" onPress={() => router.push('/bulk-seen')} />
+        <Row icon="key" label="Settings" onPress={() => router.push('/settings')} />
+      </View>
 
       <T variant="caption" color={Colors.textMuted} style={styles.credit}>
         Show and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
       </T>
     </ScrollView>
+  );
+}
+
+function AccountSection() {
+  const { session, loading } = useSession();
+  const { data: profile } = useMyProfile();
+  const { data: friendships } = useFriendships();
+  const { data: inbox } = useInbox();
+  const update = useUpdateProfile();
+  const signOut = useSignOut();
+
+  if (!supabaseConfigured || loading) return null;
+
+  if (!session) return null; // the root layout shows the sign-in screen instead
+
+  const requests = friendships?.filter((f) => f.incoming).length ?? 0;
+  const unread = inbox?.filter((r) => !r.read_at).length ?? 0;
+  const username = profile?.username;
+
+  return (
+    <View style={styles.list}>
+      {username ? (
+        <Row icon="person" label={`@${username}`} detail="Public profile" onPress={() => router.push(`/u/${username}`)} />
+      ) : (
+        <Row icon="person" label="Choose a username" onPress={() => router.push('/profile-edit')} />
+      )}
+      <Row icon="people" label="Friends" badge={requests} onPress={() => router.push('/friends')} />
+      <Row icon="inbox" label="Recommendations" badge={unread} onPress={() => router.push('/inbox')} />
+      <Row icon="lock" label="Password" detail="Sign in without a code" onPress={() => router.push('/password')} />
+      <View style={styles.rowItem}>
+        <Icon name="globe" size={18} color={Colors.textSecondary} />
+        <View style={{ flex: 1 }}>
+          <T>Public watchlist</T>
+          <T variant="caption">Show your watchlist on your profile</T>
+        </View>
+        <Switch
+          value={!!profile?.watchlist_public}
+          disabled={!profile || update.isPending}
+          onValueChange={(v) => update.mutate({ watchlist_public: v })}
+          trackColor={{ true: Colors.accent }}
+        />
+      </View>
+      <Row
+        icon="signOut"
+        label="Sign out"
+        onPress={() =>
+          Alert.alert('Sign out?', 'Your shows and movies stay on this phone.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Sign out', style: 'destructive', onPress: () => signOut.mutate() },
+          ])
+        }
+      />
+    </View>
+  );
+}
+
+function Row({
+  icon,
+  label,
+  detail,
+  badge,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  detail?: string;
+  badge?: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable style={({ pressed }) => [styles.rowItem, pressed && { opacity: 0.7 }]} onPress={onPress}>
+      <Icon name={icon} size={18} color={Colors.textSecondary} />
+      <T style={{ flex: 1 }} numberOfLines={1}>
+        {label}
+      </T>
+      {detail ? <T variant="caption">{detail}</T> : null}
+      {badge ? (
+        <View style={styles.badge}>
+          <T style={styles.badgeText}>{badge}</T>
+        </View>
+      ) : null}
+      <Icon name="chevronRight" size={14} color={Colors.textMuted} />
+    </Pressable>
   );
 }
 
@@ -78,7 +164,7 @@ function TimeCard({
 function Unit({ value, label }: { value: number; label: string }) {
   return (
     <View style={{ flex: 1 }}>
-      <T style={{ fontSize: 34, lineHeight: 40, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value}</T>
+      <T style={{ fontFamily: Fonts.display, fontSize: 48, lineHeight: 52 }}>{value}</T>
       <T variant="caption">{label}</T>
     </View>
   );
@@ -87,7 +173,7 @@ function Unit({ value, label }: { value: number; label: string }) {
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <View style={[styles.card, { flex: 1 }]}>
-      <T style={{ fontSize: 26, lineHeight: 32, fontWeight: '800', fontVariant: ['tabular-nums'] }}>{value.toLocaleString()}</T>
+      <T style={{ fontFamily: Fonts.display, fontSize: 40, lineHeight: 44 }}>{value.toLocaleString()}</T>
       <T variant="caption">{label}</T>
     </View>
   );
@@ -96,16 +182,30 @@ function Stat({ value, label }: { value: number; label: string }) {
 const styles = StyleSheet.create({
   section: { paddingHorizontal: Spacing.lg, gap: Spacing.md },
   row: { flexDirection: 'row', gap: Spacing.md },
-  card: { backgroundColor: Colors.surface, borderRadius: Radius.lg, padding: Spacing.lg, gap: Spacing.sm },
-  settingsRow: {
+  card: { borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.border, borderRadius: Radius.sm, padding: Spacing.lg, gap: Spacing.xs },
+  list: {
+    marginHorizontal: Spacing.lg,
+    marginTop: Spacing.xl,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: Colors.border,
+  },
+  rowItem: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    margin: Spacing.lg,
-    marginTop: Spacing.xl,
-    padding: Spacing.lg,
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.lg,
+    paddingVertical: 14,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
   },
-  credit: { paddingHorizontal: Spacing.xl, textAlign: 'center' },
+  badge: {
+    minWidth: 22,
+    height: 22,
+    borderRadius: Radius.sm,
+    paddingHorizontal: 6,
+    backgroundColor: Colors.accent,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { color: Colors.onAccent, fontWeight: '800', fontSize: 12 },
+  credit: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.xl, textAlign: 'center' },
 });

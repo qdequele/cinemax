@@ -4,6 +4,7 @@ import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DetailHeader } from '@/components/detail-header';
+import { SocialActions } from '@/components/social-actions';
 import { Button, CheckButton, ErrorState, Icon, Loading, ProgressBar, T } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { EpisodeRow } from '@/lib/db';
@@ -58,7 +59,7 @@ export default function ShowScreen() {
         <DetailHeader backdrop={show.backdrop_path} poster={show.poster_path} title={show.name} meta={meta}>
           {followed ? (
             <View style={{ gap: 6 }}>
-              <ProgressBar value={aired.length ? watchedCount / aired.length : 0} style={{ height: 6, borderRadius: 3 }} />
+              <ProgressBar value={aired.length ? watchedCount / aired.length : 0} style={{ height: 3 }} />
               <T variant="caption">
                 {watchedCount} of {aired.length} aired episodes watched
                 {local.data?.archived ? ' · Archived' : ''}
@@ -74,6 +75,17 @@ export default function ShowScreen() {
               }
             />
           )}
+          <SocialActions
+            inLibrary={followed}
+            title={{
+              kind: 'tv',
+              tmdb_id: id,
+              name: show.name,
+              poster_path: show.poster_path,
+              backdrop_path: show.backdrop_path,
+              year: firstAirDate ? Number(firstAirDate.slice(0, 4)) : null,
+            }}
+          />
           {show.overview ? <Overview text={show.overview} /> : null}
         </DetailHeader>
 
@@ -81,7 +93,7 @@ export default function ShowScreen() {
           <Seasons showId={id} episodes={episodes.data ?? []} />
         ) : tv.data ? (
           <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
-            <T variant="heading">Seasons</T>
+            <T variant="section">Seasons</T>
             {tv.data.seasons
               .filter((s) => s.season_number > 0)
               .map((s) => (
@@ -208,7 +220,7 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
 
   return (
     <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
-      <T variant="heading">Episodes</T>
+      <T variant="section">Episodes</T>
       <T variant="caption" color={Colors.textMuted}>
         Tip: long-press an episode’s check to mark everything before it as watched.
       </T>

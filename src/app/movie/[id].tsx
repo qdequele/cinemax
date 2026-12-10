@@ -3,6 +3,7 @@ import { Alert, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DetailHeader } from '@/components/detail-header';
+import { SocialActions } from '@/components/social-actions';
 import { Button, ErrorState, Loading, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { formatDate, runtime, todayISO, year } from '@/lib/format';
@@ -60,6 +61,17 @@ export default function MovieScreen() {
             disabled={!full || (!released && !watched)}
           />
         </View>
+        <SocialActions
+          inLibrary={!!saved}
+          title={{
+            kind: 'movie',
+            tmdb_id: id,
+            name: movie.title,
+            poster_path: movie.poster_path,
+            backdrop_path: movie.backdrop_path,
+            year: movie.release_date ? Number(movie.release_date.slice(0, 4)) : null,
+          }}
+        />
         {watched && saved?.watched_at ? (
           <T variant="caption">Watched on {new Date(saved.watched_at).toLocaleDateString()}</T>
         ) : !released ? (
