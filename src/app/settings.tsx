@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -100,6 +100,11 @@ export default function SettingsScreen() {
             })
           }
         />
+      </View>
+      <View style={styles.group}>
+        <T variant="label">Import</T>
+        <T variant="caption">Bring the shows, episodes and movies you tracked on TV Time or Trakt, with their dates.</T>
+        <Button title="Import history" icon="inbox" kind="secondary" onPress={() => router.push('/import')} />
       </View>
     </ScrollView>
   );

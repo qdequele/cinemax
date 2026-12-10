@@ -1,0 +1,67 @@
+[
+  {
+    "plays": 10,
+    "last_watched_at": "2023-07-01T22:00:00.000Z",
+    "last_updated_at": "2023-07-01T22:00:00.000Z",
+    "reset_at": null,
+    "show": {
+      "title": "The Bear",
+      "year": 2022,
+      "ids": {
+        "trakt": 189437,
+        "slug": "the-bear",
+        "tvdb": 412339,
+        "imdb": "tt14452776",
+        "tmdb": 136315,
+        "tvrage": null
+      }
+    },
+    "seasons": [
+      {
+        "number": 1,
+        "episodes": [
+          {
+            "number": 1,
+            "plays": 1,
+            "last_watched_at": "2022-06-25T19:00:00.000Z"
+          },
+          {
+            "number": 2,
+            "plays": 1,
+            "last_watched_at": "2022-06-25T20:00:00.000Z"
+          },
+          {
+            "number": 3,
+            "plays": 1,
+            "last_watched_at": "2022-06-25T21:00:00.000Z"
+          },
+          {
+            "number": 4,
+            "plays": 1,
+            "last_watched_at": "2022-06-25T22:00:00.000Z"
+          },
+          {
+            "number": 5,
+            "plays": 1,
+            "last_watched_at": "2022-06-25T23:00:00.000Z"
+          },
+          {
+            "number": 6,
+            "plays": 1,
+            "last_watched_at": "2022-06-26T00:00:00.000Z"
+          },
+          {
+            "number": 7,
+            "plays": 1,
+            "last_watched_at": "2022-06-26T01:00:00.000Z"
+          },
+          {
+            "number": 8,
+            "plays": 1,
+            "last_watched_at": "2022-06-26T02:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  }
+]
