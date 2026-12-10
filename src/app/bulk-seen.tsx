@@ -1,39 +1,52 @@
-import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, FlatList, Pressable, StyleSheet, Switch, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, EmptyState, ErrorState, Field, Icon, Poster, Segmented, T } from '@/components/ui';
+import { openTitleActions } from '@/components/title-actions';
+import { Button, EmptyState, ErrorState, Field, Icon, Poster, Segmented, T, type IconName } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { meiliConfigured, type BrowseHit } from '@/lib/meili';
-import { useBrowseTitles, useMarkSeen, useMyMovies, useMyShows, type SeenTarget } from '@/lib/queries';
+import { titleKey, useBrowseTitles, useLibraryStatus, useMarkSeen, type SeenTarget, type TitleStatus } from '@/lib/queries';
 
 type Kind = 'tv' | 'movie';
 const COLUMNS = 3;
-const key = (t: SeenTarget) => `${t.kind}:${t.tmdb_id}`;
+const key = (t: SeenTarget) => titleKey(t.kind, t.tmdb_id);
 
-/** Quickly catch up on everything you have already watched: tap posters, then mark them all as seen. */
+const BADGE: Record<TitleStatus, { icon: IconName; label: string }> = {
+  seen: { icon: 'check', label: 'Seen' },
+  watching: { icon: 'eye', label: 'Watching' },
+  watchlist: { icon: 'bookmarkFill', label: 'To watch' },
+};
+
+/**
+ * Catch up on everything you have already watched: tap posters, then mark them all as seen. Long-press a poster
+ * for the other choices (to watch, seen up to a season, a rating). By default only titles not in the library show,
+ * so each one marked leaves the grid.
+ */
 export default function BulkSeenScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [kind, setKind] = useState<Kind>('tv');
   const [query, setQuery] = useState('');
+  const [onlyNew, setOnlyNew] = useState(true);
   const [picked, setPicked] = useState<Map<string, SeenTarget>>(new Map());
   const [done, setDone] = useState(0);
 
-  const browse = useBrowseTitles(kind, query);
-  const shows = useMyShows();
-  const watchedMovies = useMyMovies('watched');
+  const library = useLibraryStatus();
   const mark = useMarkSeen(setDone);
 
-  // Already fully seen: shows with every aired episode watched, and watched movies.
-  const seen = useMemo(() => {
-    const s = new Set<string>();
-    for (const sh of shows.data ?? []) if (sh.aired > 0 && sh.watched >= sh.aired) s.add(`tv:${sh.id}`);
-    for (const m of watchedMovies.data ?? []) s.add(`movie:${m.id}`);
-    return s;
-  }, [shows.data, watchedMovies.data]);
+  // The search leaves out what was in the library when the list was opened (so pages come back full); titles
+  // marked since are hidden here. Re-reading the library on every change would restart the list at the top.
+  const view = `${kind}|${onlyNew}|${query.trim()}`;
+  const [exclude, setExclude] = useState<{ view: string; ids: number[] } | null>(null);
+  if (library.ready && exclude?.view !== view) {
+    const ids = onlyNew ? [...library.status.keys()].filter((k) => k.startsWith(`${kind}:`)).map((k) => Number(k.split(':')[1])) : [];
+    setExclude({ view, ids });
+  }
+  const browse = useBrowseTitles(kind, query, exclude?.view === view ? exclude.ids : null);
 
-  const items = browse.data?.pages.flatMap((p) => p.hits) ?? [];
+  const all = browse.data?.pages.flatMap((p) => p.hits) ?? [];
+  const items = onlyNew ? all.filter((t) => !library.status.has(key(t))) : all;
   const tile = (width - Spacing.lg * 2 - Spacing.md * (COLUMNS - 1)) / COLUMNS;
 
   const toggle = (t: BrowseHit) =>
@@ -43,6 +56,8 @@ export default function BulkSeenScreen() {
       else next.set(key(t), { kind: t.kind, tmdb_id: t.tmdb_id });
       return next;
     });
+
+  const actions = (t: BrowseHit) => openTitleActions({ kind: t.kind, tmdb_id: t.tmdb_id, name: t.name, poster_path: t.poster_path });
 
   const submit = () => {
     const list = [...picked.values()];
@@ -62,6 +77,8 @@ export default function BulkSeenScreen() {
     return <EmptyState icon="grid" title="Search is not set up" message="This screen browses the Meilisearch index." />;
   }
 
+  const loading = browse.isLoading || !exclude;
+
   return (
     <View style={{ flex: 1 }}>
       <FlatList
@@ -78,8 +95,8 @@ export default function BulkSeenScreen() {
         ListHeaderComponent={
           <View style={{ gap: Spacing.md, marginBottom: Spacing.sm }}>
             <T variant="caption">
-              Tap everything you have already watched. Shows are added to your shows with every aired episode marked as
-              watched.
+              Tap everything you have already watched, then mark it all at once. Long-press a poster to choose to watch,
+              seen until a season, or to rate it.
             </T>
             <Segmented
               options={[
@@ -97,29 +114,56 @@ export default function BulkSeenScreen() {
               clearButtonMode="while-editing"
               returnKeyType="search"
             />
+            <View style={styles.filter}>
+              <View style={{ flex: 1 }}>
+                <T style={{ fontWeight: '600' }}>Only titles not marked yet</T>
+                <T variant="caption">Hides what you’ve seen, are watching or want to watch.</T>
+              </View>
+              <Switch
+                value={onlyNew}
+                onValueChange={setOnlyNew}
+                trackColor={{ true: Colors.accent, false: Colors.border }}
+                thumbColor={Colors.text}
+                accessibilityLabel="Only titles not marked yet"
+              />
+            </View>
           </View>
         }
         ListEmptyComponent={
-          browse.error ? <ErrorState error={browse.error} /> : browse.isLoading ? <ActivityIndicator /> : <T variant="caption">No matches.</T>
+          browse.error ? (
+            <ErrorState error={browse.error} />
+          ) : loading || browse.isFetchingNextPage ? (
+            <ActivityIndicator />
+          ) : (
+            <T variant="caption">{onlyNew && all.length > 0 ? 'You’ve marked everything here.' : 'No matches.'}</T>
+          )
         }
-        ListFooterComponent={browse.isFetchingNextPage ? <ActivityIndicator style={{ marginTop: Spacing.lg }} /> : undefined}
+        ListFooterComponent={browse.isFetchingNextPage && items.length > 0 ? <ActivityIndicator style={{ marginTop: Spacing.lg }} /> : undefined}
         renderItem={({ item }) => {
           const k = key(item);
-          const already = seen.has(k);
+          const status = library.status.get(k);
           const selected = picked.has(k);
+          const badge = selected ? null : status ? BADGE[status] : null;
           return (
             <Pressable
-              onPress={() => !already && toggle(item)}
+              // A title already fully seen can't be picked: a tap opens its choices instead.
+              onPress={() => (status === 'seen' ? actions(item) : toggle(item))}
+              onLongPress={() => actions(item)}
               disabled={mark.isPending}
               accessibilityRole="checkbox"
-              accessibilityState={{ checked: selected || already, disabled: already }}
-              accessibilityLabel={item.name}
+              accessibilityState={{ checked: selected || status === 'seen' }}
+              accessibilityLabel={badge ? `${item.name}, ${badge.label}` : item.name}
+              accessibilityHint="Long-press for more choices"
               style={({ pressed }) => [{ width: tile }, pressed && { opacity: 0.7 }]}>
               <View>
-                <Poster path={item.poster_path} width={tile} label={item.name} style={(selected || already) && styles.dim} />
-                {selected || already ? (
-                  <View style={[styles.badge, { backgroundColor: already ? Colors.textSecondary : Colors.accent }]}>
+                <Poster path={item.poster_path} width={tile} label={item.name} style={(selected || status === 'seen') && styles.dim} />
+                {selected ? (
+                  <View style={[styles.badge, { backgroundColor: Colors.accent }]}>
                     <Icon name="check" size={14} color={Colors.onAccent} />
+                  </View>
+                ) : badge ? (
+                  <View style={[styles.badge, { backgroundColor: Colors.textSecondary }]}>
+                    <Icon name={badge.icon} size={12} color={Colors.onAccent} />
                   </View>
                 ) : null}
               </View>
@@ -147,6 +191,7 @@ export default function BulkSeenScreen() {
 
 const styles = StyleSheet.create({
   dim: { opacity: 0.45 },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   badge: {
     position: 'absolute',
     right: 6,
