@@ -140,7 +140,8 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 2. Run the first build and upload from your terminal, so EAS can sign in to Apple, create the signing
    certificate and the App Store Connect app, and set up an App Store Connect API key (the command
    above).
-3. Put the app's App Store Connect Apple ID in `eas.json` under `submit.production.ios.ascAppId`.
+3. Put the app's App Store Connect Apple ID in `eas.json` under `submit.production.ios.ascAppId`
+   (done: 6845740532).
 4. Create an Expo access token (expo.dev → Account settings → Access tokens) and add it to the GitHub
    repository as the `EXPO_TOKEN` secret.
 
