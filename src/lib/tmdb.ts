@@ -44,6 +44,9 @@ export type SeasonSummary = {
   poster_path: string | null;
 };
 
+/** An actor and the character they play; the catalogue keeps a title's first dozen. */
+export type CastMember = { id: number; name: string; character: string; profile_path: string | null };
+
 export type TvDetails = TvSummary & {
   status: string;
   genres: Genre[];
@@ -53,6 +56,7 @@ export type TvDetails = TvSummary & {
   number_of_episodes: number;
   seasons: SeasonSummary[];
   next_episode_to_air: { air_date: string; season_number: number; episode_number: number } | null;
+  cast: CastMember[];
 };
 
 /** A show with every season's episodes, as the `titles` index holds it. */
@@ -76,5 +80,6 @@ export type MovieDetails = MovieSummary & {
   genres: Genre[];
   status: string;
   tagline?: string;
+  cast: CastMember[];
 };
 

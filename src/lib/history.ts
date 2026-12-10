@@ -7,7 +7,8 @@
  * - Download: the phone asks for the rows that reached the server since its last sync and applies them,
  *   unless it has a newer change of its own waiting to go up.
  *
- * A row also carries the item's marks: a show's or movie's rating and favourite date, an episode's reaction.
+ * A row also carries the item's marks: a show's or movie's rating and favourite date, and for a watched
+ * episode or movie how it went (feelings in `reaction`, platform, company, favourite character).
  *
  * Restored shows and movies get their details from the catalogue (Meilisearch), or failing that from the
  * Supabase `titles` table; shows then get their episodes from the next refresh.
@@ -29,6 +30,9 @@ type RemoteItem = {
   rating: number | null;
   favorited_at: string | null;
   reaction: string | null;
+  platform: string | null;
+  company: string | null;
+  favorite_character: string | null;
   changed_at: string;
   synced_at: string;
 };
@@ -38,6 +42,11 @@ type OutboxRow = { kind: OutboxKind; tmdb_id: number; show_id: number | null; ch
 const PAGE = 1000; // Supabase returns at most 1,000 rows a request
 const iso = (ms: number | null | undefined) => (ms == null ? null : new Date(ms).toISOString());
 const ms = (date: string | null) => (date ? Date.parse(date) : null);
+
+const DETAILS = 'reaction, platform, company, favorite_character';
+type Details = { reaction: string | null; platform: string | null; company: string | null; favorite_character: string | null };
+const details = (d: Details) => ({ reaction: d.reaction, platform: d.platform, company: d.company, favorite_character: d.favorite_character });
+const remoteDetails = (r: RemoteItem) => [r.reaction ?? null, r.platform ?? null, r.company ?? null, r.favorite_character ?? null];
 
 function check<T>({ data, error }: { data: T; error: { message: string } | null }): T {
   if (error) throw new Error(error.message);
@@ -120,32 +129,39 @@ async function localState(o: OutboxRow) {
       : { ...base, removed: true };
   }
   if (o.kind === 'episode') {
-    const w = await db.getFirstAsync<{ show_id: number; watched_at: number; reaction: string | null }>(
-      'SELECT show_id, watched_at, reaction FROM watched_episodes WHERE episode_id = ?',
+    const w = await db.getFirstAsync<{ show_id: number; watched_at: number } & Details>(
+      `SELECT show_id, watched_at, ${DETAILS} FROM watched_episodes WHERE episode_id = ?`,
       o.tmdb_id
     );
-    return w
-      ? { ...base, show_id: w.show_id, watched_at: iso(w.watched_at), reaction: w.reaction, removed: false }
-      : { ...base, removed: true };
+    return w ? { ...base, show_id: w.show_id, watched_at: iso(w.watched_at), ...details(w), removed: false } : { ...base, removed: true };
   }
-  const m = await db.getFirstAsync<{ added_at: number; watched_at: number | null; rating: number | null; favorited_at: number | null }>(
-    'SELECT added_at, watched_at, rating, favorited_at FROM movies WHERE id = ?',
+  const m = await db.getFirstAsync<{ added_at: number; watched_at: number | null; rating: number | null; favorited_at: number | null } & Details>(
+    `SELECT added_at, watched_at, rating, favorited_at, ${DETAILS} FROM movies WHERE id = ?`,
     o.tmdb_id
   );
-  return m
-    ? { ...base, added_at: iso(m.added_at), watched_at: iso(m.watched_at), rating: m.rating, favorited_at: iso(m.favorited_at), removed: false }
-    : { ...base, removed: true };
+  if (!m) return { ...base, removed: true };
+  // A movie on the watchlist has no watch to describe: only a watched one sends its details.
+  const watch = m.watched_at == null ? {} : details(m);
+  return {
+    ...base,
+    added_at: iso(m.added_at),
+    watched_at: iso(m.watched_at),
+    rating: m.rating,
+    favorited_at: iso(m.favorited_at),
+    ...watch,
+    removed: false,
+  };
 }
 
 let serverReady = false;
 
 /**
  * The server ignores fields it has no column for, so uploading to a database without the latest migration
- * would drop ratings, favourites and reactions and still clear them from the outbox. Check once per launch.
+ * would drop ratings, favourites and watch details and still clear them from the outbox. Check once per launch.
  */
 async function checkServer() {
   if (serverReady) return;
-  const { error } = await supabase.from('library_items').select('rating, favorited_at, reaction').limit(0);
+  const { error } = await supabase.from('library_items').select(`rating, favorited_at, ${DETAILS}`).limit(0);
   if (error) throw new Error(`The Supabase database needs the latest migration (supabase db push): ${error.message}`);
   serverReady = true;
 }
@@ -238,11 +254,11 @@ async function apply(rows: RemoteItem[]) {
         if (r.removed) await db.runAsync('DELETE FROM watched_episodes WHERE episode_id = ?', r.tmdb_id);
         else
           await db.runAsync(
-            'INSERT OR REPLACE INTO watched_episodes (episode_id, show_id, watched_at, reaction) VALUES (?, ?, ?, ?)',
+            `INSERT OR REPLACE INTO watched_episodes (episode_id, show_id, watched_at, ${DETAILS}) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             r.tmdb_id,
             r.show_id,
             ms(r.watched_at) ?? ms(r.changed_at),
-            r.reaction ?? null
+            ...remoteDetails(r)
           );
       } else if (r.kind === 'show') {
         if (r.removed) {
@@ -283,10 +299,13 @@ async function apply(rows: RemoteItem[]) {
         const t = movieTitles.get(r.tmdb_id);
         if (!haveMovies.has(r.tmdb_id) && !d && !t) continue; // nothing to show it with
         await db.runAsync(
-          `INSERT INTO movies (id, title, poster_path, backdrop_path, overview, release_date, runtime, added_at, watched_at, rating, favorited_at)
-           VALUES ($id, $title, $poster, $backdrop, $overview, $release, $runtime, $added, $watched, $rating, $favorited)
+          `INSERT INTO movies (id, title, poster_path, backdrop_path, overview, release_date, runtime, added_at, watched_at, rating, favorited_at,
+             reaction, platform, company, favorite_character)
+           VALUES ($id, $title, $poster, $backdrop, $overview, $release, $runtime, $added, $watched, $rating, $favorited,
+             $reaction, $platform, $company, $character)
            ON CONFLICT(id) DO UPDATE SET added_at = excluded.added_at, watched_at = excluded.watched_at,
-             rating = excluded.rating, favorited_at = excluded.favorited_at`,
+             rating = excluded.rating, favorited_at = excluded.favorited_at, reaction = excluded.reaction,
+             platform = excluded.platform, company = excluded.company, favorite_character = excluded.favorite_character`,
           {
             $id: r.tmdb_id,
             $title: d?.title ?? t?.name ?? 'Untitled movie',
@@ -299,6 +318,10 @@ async function apply(rows: RemoteItem[]) {
             $watched: ms(r.watched_at),
             $rating: r.rating ?? null,
             $favorited: ms(r.favorited_at ?? null),
+            $reaction: r.reaction ?? null,
+            $platform: r.platform ?? null,
+            $company: r.company ?? null,
+            $character: r.favorite_character ?? null,
           }
         );
       }
@@ -319,7 +342,7 @@ async function pull(userId: string) {
     const rows = check(
       await supabase
         .from('library_items')
-        .select('kind, tmdb_id, show_id, added_at, watched_at, archived, removed, rating, favorited_at, reaction, changed_at, synced_at')
+        .select(`kind, tmdb_id, show_id, added_at, watched_at, archived, removed, rating, favorited_at, ${DETAILS}, changed_at, synced_at`)
         .eq('user_id', userId)
         .gt('synced_at', since)
         .order('synced_at')

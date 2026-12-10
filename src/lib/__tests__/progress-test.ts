@@ -1,4 +1,4 @@
-import { airedSeasons, hasAired, planSeenThrough, showProgress, showStatus, unmarkCount } from '../progress';
+import { airedSeasons, hasAired, planSeenThrough, showProgress, showStatus, unmarkCount, unwatchedBefore } from '../progress';
 
 const TODAY = '2026-12-10';
 
@@ -144,5 +144,22 @@ describe('unmarkCount', () => {
 
   it('is zero for Seen all', () => {
     expect(unmarkCount(show(() => true), Infinity)).toBe(0);
+  });
+});
+
+describe('unwatchedBefore', () => {
+  it('lists the unwatched aired episodes of earlier seasons, without specials', () => {
+    const eps = show();
+    expect(unwatchedBefore(eps, 3, TODAY).map((e) => e.season)).toEqual([1, 1, 2, 2]);
+  });
+
+  it('skips episodes already watched', () => {
+    const eps = show((s) => s === 1);
+    expect(unwatchedBefore(eps, 3, TODAY).map((e) => e.season)).toEqual([2, 2]);
+  });
+
+  it('is empty for the first season and for specials', () => {
+    expect(unwatchedBefore(show(), 1, TODAY)).toEqual([]);
+    expect(unwatchedBefore(show(), 0, TODAY)).toEqual([]);
   });
 });

@@ -4,12 +4,14 @@ import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Vie
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DetailHeader } from '@/components/detail-header';
-import { EpisodeReactions, RatingRow, ReactionPrompt, askReaction, reactionOf } from '@/components/marks';
+import { RatingRow, WatchDetailsForm, WatchPrompt, askAboutWatch, feelingEmojis } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
 import { Button, CheckButton, ErrorState, Icon, Loading, ProgressBar, T } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { EpisodeRow } from '@/lib/db';
 import { episodeCode, formatDate, todayISO, year } from '@/lib/format';
+import type { CastMember } from '@/lib/tmdb';
+import { unwatchedBefore } from '@/lib/progress';
 import {
   useArchiveShow,
   useFollowShow,
@@ -92,7 +94,7 @@ export default function ShowScreen() {
         </DetailHeader>
 
         {followed ? (
-          <Seasons showId={id} episodes={episodes.data ?? []} />
+          <Seasons showId={id} episodes={episodes.data ?? []} cast={tv.data?.cast ?? []} />
         ) : tv.data ? (
           <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
             <T variant="section">Seasons</T>
@@ -109,7 +111,7 @@ export default function ShowScreen() {
           </View>
         ) : null}
       </ScrollView>
-      <ReactionPrompt bottom={insets.bottom + Spacing.lg} />
+      <WatchPrompt bottom={insets.bottom + Spacing.lg} />
     </View>
   );
 }
@@ -175,7 +177,7 @@ function ShowMenu({ id, name, archived }: { id: number; name: string; archived: 
   );
 }
 
-function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] }) {
+function Seasons({ showId, episodes, cast }: { showId: number; episodes: EpisodeRow[]; cast: CastMember[] }) {
   const today = todayISO();
   const setWatched = useSetWatched();
 
@@ -221,6 +223,28 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
     ]);
   };
 
+  // Marking a season watched offers to mark the unwatched episodes of earlier seasons too.
+  const markSeason = (n: number, unwatched: EpisodeRow[]) => {
+    const earlier = unwatchedBefore(
+      episodes.map((e) => ({ ...e, watched: !!e.watched_at })),
+      n,
+      today
+    );
+    if (n === 0 || earlier.length === 0) return mark(unwatched, true);
+    const seasonsBefore = new Set(earlier.map((e) => e.season)).size;
+    Alert.alert(
+      `Mark season ${n} as watched`,
+      `You also have ${earlier.length} unwatched episode${earlier.length > 1 ? 's' : ''} in ${
+        seasonsBefore > 1 ? `${seasonsBefore} earlier seasons` : 'an earlier season'
+      }. Mark ${seasonsBefore > 1 ? 'them' : 'it'} as watched too?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: `Only season ${n}`, onPress: () => mark(unwatched, true) },
+        { text: `Seasons 1–${n}`, onPress: () => mark([...earlier, ...unwatched], true) },
+      ]
+    );
+  };
+
   return (
     <View style={{ padding: Spacing.lg, gap: Spacing.sm }}>
       <T variant="section">Episodes</T>
@@ -249,9 +273,9 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
                   onPress={() =>
                     complete
                       ? mark(airedEps, false)
-                      : mark(
-                          airedEps.filter((e) => !e.watched_at),
-                          true
+                      : markSeason(
+                          n,
+                          airedEps.filter((e) => !e.watched_at)
                         )
                   }
                 />
@@ -263,10 +287,11 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
                     key={ep.id}
                     ep={ep}
                     today={today}
+                    cast={cast}
                     onToggle={() =>
                       setWatched.mutate(
                         { showId, episodeIds: [ep.id], watched: !ep.watched_at },
-                        { onSuccess: () => (ep.watched_at ? undefined : askReaction(ep.id, episodeCode(ep.season, ep.number))) }
+                        { onSuccess: () => (ep.watched_at ? undefined : askAboutWatch('episode', ep.id, episodeCode(ep.season, ep.number))) }
                       )
                     }
                     onLongPress={() => markUpTo(ep)}
@@ -283,17 +308,19 @@ function Seasons({ showId, episodes }: { showId: number; episodes: EpisodeRow[] 
 function EpisodeItem({
   ep,
   today,
+  cast,
   onToggle,
   onLongPress,
 }: {
   ep: EpisodeRow;
   today: string;
+  cast: CastMember[];
   onToggle: () => void;
   onLongPress: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const isAired = !!ep.air_date && ep.air_date <= today;
-  const reaction = reactionOf(ep.reaction);
+  const feelings = feelingEmojis(ep.reaction);
   return (
     <Pressable style={styles.episode} onPress={() => setExpanded(!expanded)}>
       <View style={{ flex: 1, gap: 2 }}>
@@ -313,13 +340,13 @@ function EpisodeItem({
         ) : null}
         {expanded && ep.watched_at ? (
           <View style={{ marginTop: Spacing.sm }}>
-            <EpisodeReactions episodeId={ep.id} value={ep.reaction} />
+            <WatchDetailsForm kind="episode" id={ep.id} details={ep} cast={cast} />
           </View>
         ) : null}
       </View>
-      {reaction && !expanded ? (
-        <T style={{ fontSize: 18 }} accessibilityLabel={`Your reaction: ${reaction.label}`}>
-          {reaction.emoji}
+      {feelings && !expanded ? (
+        <T style={{ fontSize: 18 }} accessibilityLabel="Your feelings">
+          {feelings}
         </T>
       ) : null}
       {isAired ? (
