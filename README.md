@@ -126,7 +126,8 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
   Actions tab (Run workflow).
 - **Why `EAS_NO_VCS=1`**: this repository uses SHA-256 commit IDs, which Expo rejects. With
   `EAS_NO_VCS=1`, EAS CLI builds from the files on disk without reading git, and `.easignore` decides
-  what it uploads (keep it in step with `.gitignore`). Use it for builds from your Mac too:
+  what it uploads (keep it in step with `.gitignore`). For the same reason the GitHub workflows check the
+  code out by hand into a SHA-256 repository instead of using `actions/checkout`. Use it for builds from your Mac too:
   `EAS_NO_VCS=1 npx eas-cli@latest build -p ios --profile production --auto-submit`.
 
 ### TestFlight setup (once)
