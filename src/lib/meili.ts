@@ -80,9 +80,14 @@ export type BrowseHit = Pick<TitleDocument, 'kind' | 'tmdb_id' | 'name' | 'poste
  * One page of titles of a kind: most popular first, or best matches when there is a query.
  * `exclude` leaves out these TMDB ids (the titles already in the user's library).
  */
+/** The catch-up grid's filter: one kind of title, minus the TMDB ids in `exclude`. */
+export function browseFilter(kind: 'tv' | 'movie', exclude: number[] = []) {
+  return [`kind = ${kind}`, ...(exclude.length ? [`tmdb_id NOT IN [${exclude.join(', ')}]`] : [])];
+}
+
 export async function browseTitles(kind: 'tv' | 'movie', query: string, offset: number, exclude: number[] = [], signal?: AbortSignal) {
   const q = query.trim();
-  const filter = [`kind = ${kind}`, ...(exclude.length ? [`tmdb_id NOT IN [${exclude.join(', ')}]`] : [])];
+  const filter = browseFilter(kind, exclude);
   const r = await call<{ hits: BrowseHit[]; estimatedTotalHits: number }>(
     '/indexes/titles/search',
     {

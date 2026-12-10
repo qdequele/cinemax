@@ -13,6 +13,7 @@
 import * as SQLite from 'expo-sqlite';
 
 import { todayISO } from './format';
+import { planSeenThrough } from './progress';
 
 export const db = SQLite.openDatabaseSync('cinemax.db');
 
@@ -316,15 +317,13 @@ export async function setEpisodesWatched(showId: number, episodeIds: number[], w
  * episode of a later season not. 0 means none, Infinity every aired episode. Specials (season 0) are left alone.
  */
 export async function setSeenThrough(showId: number, through: number) {
-  const today = todayISO();
-  const eps = await db.getAllAsync<{ id: number; season: number; air_date: string | null; watched: number }>(
+  const rows = await db.getAllAsync<{ id: number; season: number; air_date: string | null; watched: number }>(
     `SELECT e.id, e.season, e.air_date, w.episode_id IS NOT NULL AS watched FROM episodes e
      LEFT JOIN watched_episodes w ON w.episode_id = e.id
      WHERE e.show_id = ? AND e.season > 0`,
     showId
   );
-  const add = eps.filter((e) => e.season <= through && !e.watched && e.air_date && e.air_date <= today).map((e) => e.id);
-  const remove = eps.filter((e) => e.season > through && e.watched).map((e) => e.id);
+  const { add, remove } = planSeenThrough(rows.map((e) => ({ ...e, watched: !!e.watched })), through, todayISO());
   await setEpisodesWatched(showId, add, true);
   await setEpisodesWatched(showId, remove, false);
 }

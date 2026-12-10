@@ -11,6 +11,7 @@ import * as store from './db';
 import { onSyncChange, scheduleSync } from './cloud';
 import { browseTitles, getLists, getMovie, getShow, meiliConfigured, searchTitles, type Lists } from './meili';
 import { todayISO } from './format';
+import { showStatus, type TitleStatus } from './progress';
 import { offerEpisodeReminders, scheduleReminderRefresh } from './notifications';
 import { followShow, refreshShow, refreshStaleShows } from './sync';
 import type { MovieDetails, MovieSummary } from './tmdb';
@@ -230,7 +231,7 @@ export function useMarkSeen(onProgress: (done: number) => void) {
 // ---------- Library status, and setting it from a poster ----------
 
 /** Where a title stands in the library: fully seen, part of a show seen, or saved to watch. */
-export type TitleStatus = 'seen' | 'watching' | 'watchlist';
+export type { TitleStatus } from './progress';
 export const titleKey = (kind: 'tv' | 'movie', tmdbId: number) => `${kind}:${tmdbId}`;
 
 /** Every title in the library, keyed by titleKey. `ready` is false until both lists have loaded. */
@@ -241,7 +242,7 @@ export function useLibraryStatus() {
   const status = useMemo(() => {
     const m = new Map<string, TitleStatus>();
     for (const s of shows.data ?? []) {
-      m.set(titleKey('tv', s.id), s.watched === 0 ? 'watchlist' : s.aired > 0 && s.watched >= s.aired ? 'seen' : 'watching');
+      m.set(titleKey('tv', s.id), showStatus(s.watched, s.aired));
     }
     for (const mv of watchlist.data ?? []) m.set(titleKey('movie', mv.id), 'watchlist');
     for (const mv of watched.data ?? []) m.set(titleKey('movie', mv.id), 'seen');

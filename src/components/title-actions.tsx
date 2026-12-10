@@ -13,6 +13,7 @@ import { RatingRow } from '@/components/marks';
 import { Icon, Poster, T, type IconName } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatDate, todayISO, year } from '@/lib/format';
+import { airedSeasons, showProgress, unmarkCount } from '@/lib/progress';
 import {
   useLocalEpisodes,
   useLocalMovie,
@@ -172,8 +173,6 @@ function MovieActions({ t }: { t: ActionTarget }) {
 // ---------- Shows ----------
 
 /** Where a followed show stands: nothing seen, seen through a season, everything aired seen, or somewhere in between. */
-type Progress = { kind: 'none' } | { kind: 'through'; season: number } | { kind: 'all' } | { kind: 'partial'; watched: number; aired: number };
-
 function ShowActions({ t }: { t: ActionTarget }) {
   const local = useLocalShow(t.tmdb_id);
   const episodes = useLocalEpisodes(t.tmdb_id);
@@ -183,35 +182,20 @@ function ShowActions({ t }: { t: ActionTarget }) {
   const today = todayISO();
 
   const followed = !!local.data;
-  const eps = episodes.data ?? [];
+  const eps = (episodes.data ?? []).map((e) => ({ ...e, watched: !!e.watched_at }));
 
   // Seasons with at least one aired episode: from the saved episodes once followed, else from the catalogue.
   const seasons = followed
-    ? [...new Set(eps.filter((e) => e.season > 0 && e.air_date && e.air_date <= today).map((e) => e.season))].sort((a, b) => a - b)
-    : (tv.data?.seasons ?? [])
-        .filter((s) => s.season_number > 0 && s.air_date && s.air_date <= today)
-        .map((s) => s.season_number)
-        .sort((a, b) => a - b);
+    ? airedSeasons(eps, today)
+    : airedSeasons((tv.data?.seasons ?? []).map((s) => ({ season: s.season_number, air_date: s.air_date })), today);
 
-  const progress = ((): Progress | null => {
-    if (!followed) return null;
-    const aired = eps.filter((e) => e.season > 0 && e.air_date && e.air_date <= today);
-    const watched = aired.filter((e) => e.watched_at).length;
-    if (watched === 0) return { kind: 'none' };
-    if (watched === aired.length) return { kind: 'all' };
-    for (const s of seasons) {
-      const before = aired.filter((e) => e.season <= s);
-      const after = aired.filter((e) => e.season > s);
-      if (before.every((e) => e.watched_at) && after.every((e) => !e.watched_at)) return { kind: 'through', season: s };
-    }
-    return { kind: 'partial', watched, aired: aired.length };
-  })();
+  const progress = followed ? showProgress(eps, today) : null;
 
   const busy = set.isPending || unfollow.isPending || local.isPending || (followed && episodes.isPending);
 
   const apply = (through: number, label: string) => {
     // Going back unmarks what was watched after that point: say so first.
-    const lost = eps.filter((e) => e.season > through && e.watched_at).length;
+    const lost = unmarkCount(eps, through);
     const run = () => set.mutate({ id: t.tmdb_id, through }, { onError });
     if (lost === 0) return run();
     Alert.alert(label, `This unmarks ${lost} episode${lost > 1 ? 's' : ''} you marked as watched${through > 0 ? ` after season ${through}` : ''}.`, [
