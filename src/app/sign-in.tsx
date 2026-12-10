@@ -1,16 +1,17 @@
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { Stack } from 'expo-router';
-import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ProfileForm } from '@/components/profile-form';
 import { Button, Field, Loading, Logo, T } from '@/components/ui';
-import { Colors, Spacing } from '@/constants/theme';
-import { sendCode, signInWithPassword, verifyCode, verifyEmailLink } from '@/lib/cloud';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+import { sendCode, signInWithApple, signInWithPassword, verifyCode, verifyEmailLink } from '@/lib/cloud';
 import { useSession } from '@/lib/supabase';
 
 /**
  * The app's front door: the root layout shows only this screen until you are signed in and have a username.
- * Sign in with a code sent by email (or a password, once set), then pick a username.
+ * Sign in with Apple (iOS) or a code sent by email (or a password, once set), then pick a username.
  */
 export default function SignInScreen() {
   const { session, loading } = useSession();
@@ -54,6 +55,11 @@ function CodeSignIn() {
     run(async () => {
       if (isLink) await verifyEmailLink(code.trim());
       else await verifyCode(sentTo!, code.replace(/\D/g, ''));
+    });
+
+  const appleSignIn = () =>
+    run(async () => {
+      await signInWithApple();
     });
 
   const passwordSignIn = () =>
@@ -122,9 +128,10 @@ function CodeSignIn() {
           <Logo size={64} />
           <T variant="largeTitle">Welcome to Cinemax</T>
           <T variant="caption">
-            Sign in or create an account with your email. You get a public profile, friends, and recommendations from them.
-            Your watch history stays on this phone; only the list of titles and how far you got is shared.
+            Sign in or create an account with Apple or your email. You get a public profile, friends, and recommendations
+            from them. Your watch history stays on this phone; only the list of titles and how far you got is shared.
           </T>
+          <AppleButton disabled={busy} onPress={appleSignIn} />
           <T variant="label">Your email</T>
           <Field
             value={email}
@@ -152,9 +159,32 @@ function CodeSignIn() {
   );
 }
 
+/** Apple's own button (required by Apple's guidelines), shown only where Sign in with Apple works. */
+function AppleButton({ onPress, disabled }: { onPress: () => void; disabled: boolean }) {
+  const [available, setAvailable] = useState(false);
+  useEffect(() => {
+    if (Platform.OS !== 'ios') return;
+    AppleAuthentication.isAvailableAsync().then(setAvailable, () => setAvailable(false));
+  }, []);
+  if (!available) return null;
+  return (
+    <AppleAuthentication.AppleAuthenticationButton
+      buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
+      buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+      cornerRadius={Radius.md}
+      style={[styles.apple, disabled && styles.disabled]}
+      onPress={() => {
+        if (!disabled) onPress();
+      }}
+    />
+  );
+}
+
 const styles = StyleSheet.create({
   container: { padding: Spacing.lg, gap: Spacing.xl },
   group: { gap: Spacing.sm },
   row: { flexDirection: 'row', gap: Spacing.md },
+  apple: { height: 48, marginVertical: Spacing.sm },
+  disabled: { opacity: 0.5 },
   code: { fontSize: 28, letterSpacing: 6, textAlign: 'center', fontVariant: ['tabular-nums'], color: Colors.text },
 });

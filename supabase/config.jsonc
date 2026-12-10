@@ -378,9 +378,12 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Sign in with Apple from the iOS app: the app sends Apple's identity token to signInWithIdToken,
+      // and Supabase accepts tokens issued to this bundle ID. No secret is needed for that; one is only
+      // required for the web OAuth flow, which the app doesn't use.
       "apple": {
-        "enabled": false,
-        "client_id": "",
+        "enabled": true,
+        "client_id": "com.qdequele.Cinemax",
         // DO NOT commit your OAuth provider secret to git. Use environment variable substitution instead:
         "secret": "env(SUPABASE_AUTH_EXTERNAL_APPLE_SECRET)",
         // Overrides the default auth callback URL derived from auth.external_url.
