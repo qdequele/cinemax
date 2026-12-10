@@ -3,6 +3,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
+import { ReminderSettings } from '@/components/reminder-settings';
 import { Button, HeaderClose, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { syncNow } from '@/lib/cloud';
@@ -83,6 +84,7 @@ export default function SettingsScreen() {
         }}
       />
       <Backup />
+      <ReminderSettings />
       <View style={styles.group}>
         <T variant="label">Data</T>
         <T variant="caption">Re-download episode lists and air dates for every show you follow.</T>
