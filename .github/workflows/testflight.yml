@@ -1,0 +1,51 @@
+# Builds the iOS app on Expo Build and uploads it to TestFlight on every push to
+# main that changes the app. The build itself runs on Expo's servers; this job
+# only starts it and exits.
+#
+# EAS_NO_VCS=1: this repository uses SHA-256 commit IDs, which Expo rejects, so
+# EAS CLI builds from the files on disk without reading git. .easignore decides
+# what it uploads.
+#
+# Needs one repository secret: EXPO_TOKEN (an Expo access token for the account
+# that owns the project). Signing credentials, the App Store Connect API key and
+# the EXPO_PUBLIC_* values live on Expo.
+name: TestFlight
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'eas.json'
+      - '.easignore'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/testflight.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EAS_NO_VCS: '1'
+      EAS_BUILD_NO_EXPO_GO_WARNING: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build and upload to TestFlight
+        run: npx -y eas-cli@latest build --platform ios --profile production --auto-submit --non-interactive --no-wait

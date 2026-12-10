@@ -9,7 +9,10 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.qdequele.Cinemax"
+      "bundleIdentifier": "com.qdequele.Cinemax",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -47,6 +50,12 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#101010"
+    "backgroundColor": "#101010",
+    "extra": {
+      "eas": {
+        "projectId": "5ac5b799-002f-4a96-9746-777c71761394"
+      }
+    },
+    "owner": "qdequele"
   }
 }
