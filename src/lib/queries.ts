@@ -10,6 +10,7 @@ import * as store from './db';
 import { onSyncChange, scheduleSync } from './cloud';
 import { browseTitles, getLists, getMovie, getShow, meiliConfigured, searchTitles, type Lists } from './meili';
 import { todayISO } from './format';
+import { offerEpisodeReminders, scheduleReminderRefresh } from './notifications';
 import { followShow, refreshShow, refreshStaleShows } from './sync';
 import type { MovieDetails, MovieSummary } from './tmdb';
 
@@ -21,11 +22,15 @@ export const queryClient = new QueryClient({
 
 export function invalidateDb() {
   scheduleSync(); // back up the change and keep the public profile in step
+  scheduleReminderRefresh(); // follow, unfollow, archive or new air dates: update episode reminders
   return queryClient.invalidateQueries({ queryKey: ['db'] });
 }
 
 // Changes downloaded from other phones: re-read the local database.
-onSyncChange(() => queryClient.invalidateQueries({ queryKey: ['db'] }));
+onSyncChange(() => {
+  scheduleReminderRefresh();
+  return queryClient.invalidateQueries({ queryKey: ['db'] });
+});
 
 function tick() {
   if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -82,6 +87,7 @@ export function useFollowShow() {
     mutationFn: (id: number) => followShow(id),
     onSuccess: () => {
       tick();
+      offerEpisodeReminders(); // once, after the first follow: never at launch
       return invalidateDb();
     },
   });

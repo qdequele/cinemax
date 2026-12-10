@@ -10,6 +10,7 @@ import { AppState, Appearance } from 'react-native';
 
 import { Colors, Fonts } from '@/constants/theme';
 import { syncNow } from '@/lib/cloud';
+import { scheduleReminderRefresh, useReminderLinks } from '@/lib/notifications';
 import { invalidateDb, queryClient } from '@/lib/queries';
 import { useMyProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
@@ -40,6 +41,7 @@ function useBackgroundRefresh() {
         .catch(() => {});
     };
     run();
+    scheduleReminderRefresh(); // the plan only covers the nearest days: top it up on every launch
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') {
         run();
@@ -81,6 +83,7 @@ function RootStack() {
   useEffect(() => {
     if (ready && fontsDone) SplashScreen.hideAsync();
   }, [ready, fontsDone]);
+  useReminderLinks(ready && fontsDone && open); // a tapped episode reminder opens its show
   if (!fontsDone) return null; // the splash screen is still up
 
   return (
@@ -105,6 +108,7 @@ function RootStack() {
         <Stack.Screen name="friends" options={{ title: 'Friends' }} />
         <Stack.Screen name="inbox" options={{ title: 'Recommendations' }} />
         <Stack.Screen name="bulk-seen" options={{ title: 'Already seen' }} />
+        <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Import history' }} />
       </Stack.Protected>
       <Stack.Protected guard={!open}>
         <Stack.Screen name="sign-in" options={{ title: 'Sign in', gestureEnabled: false }} />

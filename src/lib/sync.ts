@@ -9,7 +9,7 @@ import type { FullShow } from './tmdb';
 const ONE_HOUR = 3_600_000;
 const ENDED = new Set(['Ended', 'Canceled']);
 
-async function saveShow(show: FullShow, isNew: boolean) {
+export async function saveShow(show: FullShow, isNew: boolean) {
   const seasons = show.seasons;
   const now = Date.now();
   const runTime = show.episode_run_time?.[0] ?? null;

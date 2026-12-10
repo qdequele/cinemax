@@ -1,0 +1,6 @@
+episode_season_number,episode_number,user_id,episode_id,created_at,updated_at,tv_show_name
+1,1,000000001,6983260,2019-03-11 22:00:00,2019-03-11 22:00:00,"Love, Death & Robots"
+1,2,000000001,6983261,2019-03-12 22:00:00,2019-03-12 22:00:00,"Love, Death & Robots"
+1,3,000000001,6983262,2019-03-13 22:00:00,2019-03-13 22:00:00,"Love, Death & Robots"
+1,1,000000001,349233,2016-08-01 20:00:00,2016-08-01 20:00:00,Stranger Things
+1,2,000000001,349234,2016-08-02 20:00:00,2016-08-02 20:00:00,Stranger Things

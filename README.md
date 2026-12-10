@@ -30,6 +30,12 @@ account, friends and public profile live in Supabase.
   reaction, is synced to your account, so a new
   phone or a reinstall gets the whole history back at sign-in. When two phones disagree, the newest change
   wins. Settings shows what is backed up and has a Sync now button.
+- **Import history** (Settings → Import history): bring the followed shows, watched episodes and movies
+  from a TV Time data export (the zip from a GDPR data request) or a Trakt export (zip or JSON files),
+  with the original watch dates. A preview shows what was found and what isn't in the catalogue before
+  anything is added. Imported items are backed up like any other change.
+- **Episode reminders**: a notification when a new episode of a show you follow comes out; tap it to open
+  the show. See below.
 
 ## Setup
 
@@ -79,8 +85,36 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
   choose how many days to apply (0 refreshes only the lists). It needs three repository secrets: `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY`.
   `TMDB_LANGUAGE` is an optional repository variable. GitHub pauses scheduled workflows after 60 days
   without activity in a public repository; re-enable it from the Actions tab if that happens.
+- **TVDB and IMDb ids:** each title's document carries `imdb_id` (and `tvdb_id` for shows), both
+  filterable, so Import history can match TV Time exports (TVDB ids) and Trakt exports exactly.
+  Documents imported before these fields existed don't have them until the title is imported again
+  (a full import, or `--changes` as titles change); until then, shows are matched by title and year.
 - **Embeddings:** if the index has an embedder, Meilisearch embeds every new title through it, so it
   keeps indexing for a while after the script ends.
+
+## Episode reminders
+
+Reminders are local notifications scheduled on the phone with `expo-notifications`, from the air dates
+already in SQLite: no server and no push token. `src/lib/notifications.ts` holds all of it.
+
+- **When they are recomputed**: after every change to the library (`invalidateDb` in `queries.ts` covers
+  follow, unfollow, archive, refresh and marking episodes watched), after a history download from another
+  phone, and at each launch. Only what changed is cancelled or added: each notification's identifier carries
+  a hash of its time and text.
+- **What is scheduled**: unwatched episodes (not specials) of shows that are not archived. Episodes airing
+  on the same day share one notification. iOS keeps at most 64 pending notifications per app, so only the
+  nearest 60 days with an episode are scheduled; later ones are added as days pass and the app opens.
+- **What fires when**: the catalogue has air dates but no air times, so Settings → Notifications offers a
+  time of day (9:00, 12:00, 18:00 or 20:00) on the day an episode airs or the day after (handy for US shows
+  watched from Europe).
+- **Permission** is never asked at launch. After the first show you follow, the app offers reminders once
+  with a plain alert, and only a "Remind me" leads to the system prompt. The switch in Settings asks too,
+  and links to the system settings if notifications were refused.
+- **Tapping** a reminder opens the show (`/show/<id>`), or Watch next when several shows air that day.
+- **Testing**: in a development build, Settings has a "Test reminder in 5 s" button that sends a reminder
+  for a followed show. Leave the app (or lock the simulator) to see the banner, then tap it.
+- Changing the plugin options in `app.json` (`expo-notifications`, remote notifications off) needs a new
+  native build: `npx expo run:ios`.
 
 ## Putting it on your phone
 
@@ -97,12 +131,16 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 | `src/lib/db.ts` | SQLite schema, migrations and all queries |
 | `src/lib/sync.ts` | Copies show metadata from the catalogue into SQLite, refreshes stale shows |
 | `src/lib/history.ts` | Backs up the watch history to Supabase and restores it on other phones |
+| `src/lib/notifications.ts` | Episode reminders: plans, schedules and opens local notifications |
 | `src/lib/cloud.ts` | Supabase: sign-in, profile library, friends, recommendations, and the sync entry point |
 | `supabase/migrations/` | Supabase schema; apply with `supabase db push --remote` |
 | `src/lib/queries.ts` | React Query hooks; every write invalidates `['db']` so the UI updates |
 | `src/app/(tabs)/` | Shows, Movies, Discover, Profile tabs (native tab bar) |
 | `src/app/show/[id].tsx`, `src/app/movie/[id].tsx` | Detail pages |
-| `src/app/settings.tsx` | Backup status and Sync now, refresh all shows |
+| `src/app/settings.tsx` | Backup status and Sync now, episode reminders, refresh all shows, Import history |
+| `src/app/import.tsx` | Import history screen: pick an export, preview, import with progress |
+| `src/lib/import/` | Export readers (`tvtime.ts`, `trakt.ts`, zip and CSV in `read.ts`, `csv.ts`), catalogue matching (`match.ts`) and the batched write into SQLite (`apply.ts`) |
+| `fixtures/import/` | Sample TV Time and Trakt exports for testing; `node fixtures/import/build.mjs` rebuilds them |
 | `scripts/meili-import.mjs` | Fills the catalogue from TMDB |
 | `src/components/marks.tsx` | Rating stars, favourite button, episode reactions and the reaction prompt |
 | `src/components/` | Shared UI |
@@ -111,9 +149,7 @@ Checks: `npx tsc --noEmit` and `npx expo lint`.
 
 ## Ideas for later
 
-- Import history from a TV Time data export (GDPR request) or a Trakt export.
 - Backup/restore to a file.
-- Push notifications when a new episode airs.
 
 ---
 

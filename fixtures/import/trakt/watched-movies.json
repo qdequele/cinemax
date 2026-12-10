@@ -1,0 +1,17 @@
+[
+  {
+    "plays": 2,
+    "last_watched_at": "2015-01-02T21:00:00.000Z",
+    "last_updated_at": "2015-01-02T21:00:00.000Z",
+    "movie": {
+      "title": "Interstellar",
+      "year": 2014,
+      "ids": {
+        "trakt": 102156,
+        "slug": "interstellar-2014",
+        "imdb": "tt0816692",
+        "tmdb": 157336
+      }
+    }
+  }
+]

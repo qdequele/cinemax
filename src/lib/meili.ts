@@ -31,7 +31,7 @@ export type SearchResult =
 
 const RETRIEVE = ['kind', 'tmdb_id', 'name', 'overview', 'date', 'poster_path', 'backdrop_path'];
 
-async function call<T>(path: string, body: object, signal?: AbortSignal): Promise<T> {
+export async function call<T>(path: string, body: object, signal?: AbortSignal): Promise<T> {
   if (!meiliConfigured) throw new Error('This build has no Meilisearch settings (EXPO_PUBLIC_MEILI_HOST and EXPO_PUBLIC_MEILI_SEARCH_KEY).');
   const res = await fetch(`${HOST}${path}`, {
     method: 'POST',
@@ -39,7 +39,10 @@ async function call<T>(path: string, body: object, signal?: AbortSignal): Promis
     body: JSON.stringify(body),
     signal,
   });
-  if (!res.ok) throw new Error(`Search failed (${res.status})`);
+  if (!res.ok) {
+    const detail = await res.json().catch(() => null);
+    throw Object.assign(new Error(`Search failed (${res.status})`), { code: detail?.code as string | undefined });
+  }
   return res.json() as Promise<T>;
 }
 

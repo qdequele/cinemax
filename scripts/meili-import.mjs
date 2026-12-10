@@ -153,6 +153,9 @@ function fromDetails(kind, d) {
   });
   // What the title's page and the episode tracker need, so the app reads it here instead of from TMDB.
   doc.status = d.status ?? null;
+  // Other services' ids, so history imported from TV Time (TVDB ids) or IMDb lists can find the title.
+  doc.imdb_id = (isTv ? d.external_ids?.imdb_id : d.imdb_id) || null;
+  if (isTv) doc.tvdb_id = d.external_ids?.tvdb_id ?? null;
   if (isTv) {
     doc.networks = (d.networks ?? []).map((n) => ({ id: n.id, name: n.name }));
     doc.episode_run_time = d.episode_run_time ?? [];
@@ -213,13 +216,13 @@ function document(kind, r, { name_en, overview, genres }) {
   };
 }
 
-// TMDB appends at most 20 sub-resources to one request: translations and seasons 0 to 18 come with the
-// show itself, so most shows cost one request. Longer ones get the rest 20 seasons at a time.
-const FIRST_SEASONS = Array.from({ length: 19 }, (_, i) => `season/${i}`);
+// TMDB appends at most 20 sub-resources to one request: translations, external ids and seasons 0 to 17
+// come with the show itself, so most shows cost one request. Longer ones get the rest 20 seasons at a time.
+const FIRST_SEASONS = Array.from({ length: 18 }, (_, i) => `season/${i}`);
 
 async function details(kind, id) {
   try {
-    const append = kind === 'tv' ? ['translations', ...FIRST_SEASONS] : ['translations'];
+    const append = kind === 'tv' ? ['translations', 'external_ids', ...FIRST_SEASONS] : ['translations'];
     const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE, append_to_response: append.join(',') });
     if (kind === 'tv') {
       const missing = (d.seasons ?? []).map((s) => `season/${s.season_number}`).filter((k) => !(k in d));
@@ -332,7 +335,7 @@ function settings() {
   const s = {
     searchableAttributes: ['name', 'name_en', 'original_name', 'overview'],
     displayedAttributes: ['*'],
-    filterableAttributes: ['kind', 'genres', 'year', 'tmdb_id'],
+    filterableAttributes: ['kind', 'genres', 'year', 'tmdb_id', 'tvdb_id', 'imdb_id'],
     sortableAttributes: ['popularity', 'year', 'vote_average'],
     // Text relevance first, then the most popular title wins ties ("Lost" the show over obscure "Lost" films).
     rankingRules: ['words', 'typo', 'proximity', 'attribute', 'sort', 'exactness', 'popularity:desc'],
