@@ -153,6 +153,8 @@ function fromDetails(kind, d) {
   });
   // What the title's page and the episode tracker need, so the app reads it here instead of from TMDB.
   doc.status = d.status ?? null;
+  // The main cast, for "favourite character" after a watch.
+  doc.cast = castOf(isTv ? d.aggregate_credits : d.credits, isTv);
   // Other services' ids, so history imported from TV Time (TVDB ids) or IMDb lists can find the title.
   doc.imdb_id = (isTv ? d.external_ids?.imdb_id : d.imdb_id) || null;
   if (isTv) doc.tvdb_id = d.external_ids?.tvdb_id ?? null;
@@ -193,6 +195,24 @@ function fromDetails(kind, d) {
   return doc;
 }
 
+const CAST_SIZE = 12;
+
+/** The first billed actors and the character each plays, from credits (movies) or aggregate_credits (shows). */
+function castOf(credits, isTv) {
+  const out = [];
+  for (const c of credits?.cast ?? []) {
+    // A show's actor can have several roles: keep the one in the most episodes.
+    const character = isTv
+      ? [...(c.roles ?? [])].sort((a, b) => (b.episode_count ?? 0) - (a.episode_count ?? 0))[0]?.character
+      : c.character;
+    const name = character?.trim();
+    if (!name || name.length > 100) continue;
+    out.push({ id: c.id, name: c.name, character: name, profile_path: c.profile_path ?? null });
+    if (out.length === CAST_SIZE) break;
+  }
+  return out;
+}
+
 function document(kind, r, { name_en, overview, genres }) {
   const isTv = kind === 'tv';
   const date = (isTv ? r.first_air_date : r.release_date) || null;
@@ -216,13 +236,13 @@ function document(kind, r, { name_en, overview, genres }) {
   };
 }
 
-// TMDB appends at most 20 sub-resources to one request: translations, external ids and seasons 0 to 17
-// come with the show itself, so most shows cost one request. Longer ones get the rest 20 seasons at a time.
-const FIRST_SEASONS = Array.from({ length: 18 }, (_, i) => `season/${i}`);
+// TMDB appends at most 20 sub-resources to one request: translations, external ids, the cast and seasons
+// 0 to 16 come with the show itself, so most shows cost one request. Longer ones get the rest 20 seasons at a time.
+const FIRST_SEASONS = Array.from({ length: 17 }, (_, i) => `season/${i}`);
 
 async function details(kind, id) {
   try {
-    const append = kind === 'tv' ? ['translations', 'external_ids', ...FIRST_SEASONS] : ['translations'];
+    const append = kind === 'tv' ? ['translations', 'external_ids', 'aggregate_credits', ...FIRST_SEASONS] : ['translations', 'credits'];
     const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE, append_to_response: append.join(',') });
     if (kind === 'tv') {
       const missing = (d.seasons ?? []).map((s) => `season/${s.season_number}`).filter((k) => !(k in d));
