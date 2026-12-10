@@ -28,7 +28,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout can't fetch SHA-256 commit IDs (this repository's format),
+      # so fetch the pushed commit into a SHA-256 repository by hand.
+      - name: Check out
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          git init -q --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          auth=$(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 -w0)
+          git -c http.extraheader="AUTHORIZATION: basic ${auth}" fetch -q --depth=1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git log --oneline -1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
