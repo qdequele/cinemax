@@ -119,8 +119,29 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 ## Putting it on your phone
 
 - **iPhone, quickest**: plug it in and run `npx expo run:ios --device` (needs a free Apple ID in Xcode).
-- **Proper builds**: use EAS (`npx eas-cli@latest build -p ios` / `-p android`). Android gives you an
-  APK/AAB you can sideload; iOS needs an Apple Developer account for TestFlight.
+- **TestFlight**: every push to `main` that changes the app (`src/`, `assets/`, `app.json`, `eas.json`,
+  `package.json`) starts an iOS build on Expo Build from GitHub Actions
+  (`.github/workflows/testflight.yml`), and Expo uploads it to TestFlight when it is done. The build
+  profiles are in `eas.json`, and the build number goes up on its own. You can also start it from the
+  Actions tab (Run workflow).
+- **Why `EAS_NO_VCS=1`**: this repository uses SHA-256 commit IDs, which Expo rejects. With
+  `EAS_NO_VCS=1`, EAS CLI builds from the files on disk without reading git, and `.easignore` decides
+  what it uploads (keep it in step with `.gitignore`). Use it for builds from your Mac too:
+  `EAS_NO_VCS=1 npx eas-cli@latest build -p ios --profile production --auto-submit`.
+
+### TestFlight setup (once)
+
+1. Give the production build its public settings (the same four `EXPO_PUBLIC_` values as `.env`, never
+   the admin or TMDB keys):
+   `npx eas-cli@latest env:set production --name EXPO_PUBLIC_MEILI_HOST --value … --visibility plaintext`,
+   then the same for `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_MEILI_SEARCH_KEY` and
+   `EXPO_PUBLIC_SUPABASE_KEY` (sensitive).
+2. Run the first build and upload from your terminal, so EAS can sign in to Apple, create the signing
+   certificate and the App Store Connect app, and set up an App Store Connect API key (the command
+   above).
+3. Put the app's App Store Connect Apple ID in `eas.json` under `submit.production.ios.ascAppId`.
+4. Create an Expo access token (expo.dev → Account settings → Access tokens) and add it to the GitHub
+   repository as the `EXPO_TOKEN` secret.
 
 ## Code map
 
