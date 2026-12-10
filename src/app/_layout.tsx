@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Appearance } from 'react-native';
 
+import { TitleActionsSheet } from '@/components/title-actions';
 import { Colors, Fonts } from '@/constants/theme';
 import { syncNow } from '@/lib/cloud';
 import { scheduleReminderRefresh, useReminderLinks } from '@/lib/notifications';
@@ -135,6 +136,7 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
         <RootStack />
+        <TitleActionsSheet />
       </ThemeProvider>
     </QueryClientProvider>
   );

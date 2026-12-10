@@ -76,14 +76,18 @@ export async function similarTitles(kind: 'tv' | 'movie', tmdbId: number, limit 
 
 export type BrowseHit = Pick<TitleDocument, 'kind' | 'tmdb_id' | 'name' | 'poster_path' | 'year'>;
 
-/** One page of titles of a kind: most popular first, or best matches when there is a query. */
-export async function browseTitles(kind: 'tv' | 'movie', query: string, offset: number, signal?: AbortSignal) {
+/**
+ * One page of titles of a kind: most popular first, or best matches when there is a query.
+ * `exclude` leaves out these TMDB ids (the titles already in the user's library).
+ */
+export async function browseTitles(kind: 'tv' | 'movie', query: string, offset: number, exclude: number[] = [], signal?: AbortSignal) {
   const q = query.trim();
+  const filter = [`kind = ${kind}`, ...(exclude.length ? [`tmdb_id NOT IN [${exclude.join(', ')}]`] : [])];
   const r = await call<{ hits: BrowseHit[]; estimatedTotalHits: number }>(
     '/indexes/titles/search',
     {
       q,
-      filter: `kind = ${kind}`,
+      filter,
       ...(q ? {} : { sort: ['popularity:desc'] }),
       limit: 48,
       offset,

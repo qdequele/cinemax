@@ -3,6 +3,7 @@
  * mutation can refresh the whole UI with a single invalidation; catalogue reads use ['catalog', ...].
  */
 import { QueryClient, keepPreviousData, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
@@ -181,13 +182,14 @@ export function useRemoveMovie() {
 
 // ---------- Bulk "mark as seen" ----------
 
-export const useBrowseTitles = (kind: 'tv' | 'movie', query: string) =>
+/** `exclude`: TMDB ids to leave out; null waits (the library is still loading). */
+export const useBrowseTitles = (kind: 'tv' | 'movie', query: string, exclude: number[] | null = []) =>
   useInfiniteQuery({
-    queryKey: ['browse', kind, query.trim()],
-    queryFn: ({ pageParam, signal }) => browseTitles(kind, query, pageParam, signal),
+    queryKey: ['browse', kind, query.trim(), exclude],
+    queryFn: ({ pageParam, signal }) => browseTitles(kind, query, pageParam, exclude ?? [], signal),
     initialPageParam: 0,
     getNextPageParam: (last) => last.next,
-    enabled: meiliConfigured,
+    enabled: meiliConfigured && exclude !== null,
     placeholderData: keepPreviousData,
     staleTime: Infinity,
   });
@@ -222,5 +224,56 @@ export function useMarkSeen(onProgress: (done: number) => void) {
   return useMutation({
     mutationFn: (items: SeenTarget[]) => markSeen(items, onProgress),
     onSettled: invalidateDb,
+  });
+}
+
+// ---------- Library status, and setting it from a poster ----------
+
+/** Where a title stands in the library: fully seen, part of a show seen, or saved to watch. */
+export type TitleStatus = 'seen' | 'watching' | 'watchlist';
+export const titleKey = (kind: 'tv' | 'movie', tmdbId: number) => `${kind}:${tmdbId}`;
+
+/** Every title in the library, keyed by titleKey. `ready` is false until both lists have loaded. */
+export function useLibraryStatus() {
+  const shows = useMyShows();
+  const watchlist = useMyMovies('watchlist');
+  const watched = useMyMovies('watched');
+  const status = useMemo(() => {
+    const m = new Map<string, TitleStatus>();
+    for (const s of shows.data ?? []) {
+      m.set(titleKey('tv', s.id), s.watched === 0 ? 'watchlist' : s.aired > 0 && s.watched >= s.aired ? 'seen' : 'watching');
+    }
+    for (const mv of watchlist.data ?? []) m.set(titleKey('movie', mv.id), 'watchlist');
+    for (const mv of watched.data ?? []) m.set(titleKey('movie', mv.id), 'seen');
+    return m;
+  }, [shows.data, watchlist.data, watched.data]);
+  return { status, ready: !!shows.data && !!watchlist.data && !!watched.data };
+}
+
+/**
+ * Follows the show if needed, then sets how far it was watched: seasons 1 to `through` seen, the rest not.
+ * 0 = to watch (followed, nothing seen), Infinity = every aired episode seen.
+ */
+export function useSetShowProgress() {
+  return useMutation({
+    mutationFn: async ({ id, through }: { id: number; through: number }) => {
+      if (!(await store.isFollowing(id))) await followShow(id);
+      await store.setSeenThrough(id, through);
+    },
+    onMutate: tick,
+    onSuccess: invalidateDb,
+  });
+}
+
+/** Saves a movie as seen (watched: true) or to watch (false), from its id alone. */
+export function useSetMovieStatus() {
+  return useMutation({
+    mutationFn: async ({ id, watched }: { id: number; watched: boolean }) => {
+      // The saved copy is enough to flip its state; only a new movie needs the catalogue.
+      const saved = await store.getMovie(id);
+      await store.upsertMovie(saved ?? toMovieRow(await getMovie(id)), watched);
+    },
+    onMutate: tick,
+    onSuccess: invalidateDb,
   });
 }

@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { ReactionPrompt, askReaction } from '@/components/marks';
+import { openTitleActions } from '@/components/title-actions';
 import {
   Button,
   CheckButton,
@@ -90,7 +91,10 @@ function WatchNext({ refreshControl, bottom }: ListProps) {
       refreshControl={refreshControl}
       contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom }}
       renderItem={({ item }) => (
-        <Pressable onPress={() => router.push(`/show/${item.id}`)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}>
+        <Pressable
+          onPress={() => router.push(`/show/${item.id}`)}
+          onLongPress={() => openTitleActions({ kind: 'tv', tmdb_id: item.id, name: item.name, poster_path: item.poster_path })}
+          style={({ pressed }) => [styles.card, pressed && { opacity: 0.8 }]}>
           <Poster path={item.poster_path} width={64} label={item.name} />
           <View style={{ flex: 1, gap: 3 }}>
             <T variant="heading" numberOfLines={1}>
@@ -200,7 +204,9 @@ function AllShows({ refreshControl, bottom }: ListProps) {
         const progress = item.aired ? item.watched / item.aired : 0;
         return (
           <Link href={`/show/${item.id}`} asChild>
-            <Pressable style={{ width: itemWidth, gap: 6, opacity: item.archived ? 0.45 : 1 }}>
+            <Pressable
+              style={{ width: itemWidth, gap: 6, opacity: item.archived ? 0.45 : 1 }}
+              onLongPress={() => openTitleActions({ kind: 'tv', tmdb_id: item.id, name: item.name, poster_path: item.poster_path })}>
               <Poster path={item.poster_path} width={itemWidth} label={item.name} />
               <ProgressBar value={progress} />
               <T variant="caption" numberOfLines={1}>

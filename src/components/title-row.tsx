@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { Stars } from '@/components/marks';
+import { openTitleActions } from '@/components/title-actions';
 import { Poster, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import type { ProfileTitle, TitleRef } from '@/lib/cloud';
@@ -33,7 +34,10 @@ export function TitleRow({
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{ paddingHorizontal: Spacing.lg, gap: Spacing.md }}
         renderItem={({ item, index }) => (
-          <Pressable onPress={() => openTitle(item)} style={({ pressed }) => [{ width: 104 }, pressed && { opacity: 0.7 }]}>
+          <Pressable
+            onPress={() => openTitle(item)}
+            onLongPress={() => openTitleActions({ kind: item.kind, tmdb_id: item.tmdb_id, name: item.name, poster_path: item.poster_path })}
+            style={({ pressed }) => [{ width: 104 }, pressed && { opacity: 0.7 }]}>
             <View>
               <Poster path={item.poster_path} width={104} label={item.name} />
               {ranked ? (

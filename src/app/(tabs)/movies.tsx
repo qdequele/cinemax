@@ -2,6 +2,7 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
 
+import { openTitleActions } from '@/components/title-actions';
 import { Button, EmptyState, Loading, Poster, ScreenTitle, Segmented, T, useTabInsets } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { year } from '@/lib/format';
@@ -51,7 +52,9 @@ export default function MoviesScreen() {
           contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom, gap: Spacing.lg }}
           renderItem={({ item }) => (
             <Link href={`/movie/${item.id}`} asChild>
-              <Pressable style={{ width: itemWidth, gap: 4 }}>
+              <Pressable
+                style={{ width: itemWidth, gap: 4 }}
+                onLongPress={() => openTitleActions({ kind: 'movie', tmdb_id: item.id, name: item.title, poster_path: item.poster_path })}>
                 <Poster path={item.poster_path} width={itemWidth} label={item.title} />
                 <T variant="caption" numberOfLines={1}>
                   {item.title}
