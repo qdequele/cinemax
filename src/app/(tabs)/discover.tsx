@@ -35,17 +35,18 @@ export default function DiscoverScreen() {
 }
 
 function SearchResults({ query, bottom }: { query: string; bottom: number }) {
-  const { data, isLoading, error } = useSearch(query);
-  if (error) return <ErrorState error={error} />;
-  if (isLoading) return <Loading />;
+  const { data, isLoading, isPlaceholderData, error } = useSearch(query);
+  if (error && !data) return <ErrorState error={error} />;
+  if (isLoading && !data) return <Loading />;
   return (
     <FlatList
       data={data}
+      style={isPlaceholderData ? { opacity: 0.6 } : undefined}
       keyboardDismissMode="on-drag"
       keyboardShouldPersistTaps="handled"
       keyExtractor={(r) => `${r.media_type}-${r.id}`}
       contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom }}
-      ListEmptyComponent={<T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xl }}>No results for “{query}”</T>}
+      ListEmptyComponent={isPlaceholderData ? undefined : <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xl }}>No results for “{query}”</T>}
       renderItem={({ item }) => {
         const isTv = item.media_type === 'tv';
         const title = isTv ? item.name : item.title;
@@ -107,7 +108,7 @@ function Carousel({
 }) {
   return (
     <View style={{ gap: Spacing.sm }}>
-      <T variant="heading" style={{ paddingHorizontal: Spacing.lg }}>
+      <T variant="section" style={{ paddingHorizontal: Spacing.lg }}>
         {title}
       </T>
       {!items ? (

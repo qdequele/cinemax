@@ -9,13 +9,16 @@ import {
   Text,
   View,
   type StyleProp,
+  TextInput,
+  type TextInputProps,
   type TextProps,
+  type TextStyle,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Colors, Radius, Spacing, TabBarInset } from '@/constants/theme';
-import { MissingApiKeyError, imageUrl } from '@/lib/tmdb';
+import { Colors, Fonts, interFamily, Radius, Spacing, TabBarInset } from '@/constants/theme';
+import { imageUrl } from '@/lib/tmdb';
 
 // ---------- Icons ----------
 
@@ -40,7 +43,17 @@ const ICONS = {
   refresh: { ios: 'arrow.clockwise', android: 'refresh' },
   more: { ios: 'ellipsis.circle', android: 'more_horiz' },
   key: { ios: 'key.fill', android: 'key' },
+  lock: { ios: 'lock.fill', android: 'lock' },
   popcorn: { ios: 'popcorn', android: 'theaters' },
+  heart: { ios: 'heart', android: 'favorite_border' },
+  heartFill: { ios: 'heart.fill', android: 'favorite' },
+  send: { ios: 'paperplane', android: 'send' },
+  people: { ios: 'person.2', android: 'group' },
+  person: { ios: 'person.crop.circle', android: 'account_circle' },
+  inbox: { ios: 'tray', android: 'inbox' },
+  grid: { ios: 'square.grid.3x3', android: 'grid_view' },
+  globe: { ios: 'globe', android: 'public' },
+  signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;
 
 export type IconName = keyof typeof ICONS;
@@ -51,7 +64,7 @@ export function Icon({ name, size = 20, color = Colors.text }: { name: IconName;
 
 // ---------- Text ----------
 
-type Variant = 'largeTitle' | 'title' | 'heading' | 'body' | 'caption' | 'label';
+type Variant = 'largeTitle' | 'title' | 'section' | 'heading' | 'body' | 'caption' | 'label';
 
 export function T({
   variant = 'body',
@@ -59,12 +72,16 @@ export function T({
   style,
   ...props
 }: TextProps & { variant?: Variant; color?: string }) {
-  return <Text {...props} style={[text[variant], color ? { color } : null, style]} />;
+  // Custom fonts have one family per weight: swap fontWeight for the Inter family that has it.
+  const flat: TextStyle = StyleSheet.flatten([text[variant], color ? { color } : null, style]) ?? {};
+  const { fontWeight, fontFamily, ...rest } = flat;
+  return <Text {...props} style={{ ...rest, fontFamily: fontFamily ?? interFamily(fontWeight) }} />;
 }
 
 const text = StyleSheet.create({
-  largeTitle: { color: Colors.text, fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
-  title: { color: Colors.text, fontSize: 22, fontWeight: '700' },
+  largeTitle: { color: Colors.text, fontSize: 40, lineHeight: 44, fontFamily: Fonts.display },
+  title: { color: Colors.text, fontSize: 28, lineHeight: 32, fontFamily: Fonts.display },
+  section: { color: Colors.text, fontSize: 26, lineHeight: 30, fontFamily: Fonts.display },
   heading: { color: Colors.text, fontSize: 17, fontWeight: '700' },
   body: { color: Colors.text, fontSize: 15, lineHeight: 21 },
   caption: { color: Colors.textSecondary, fontSize: 13 },
@@ -85,6 +102,73 @@ export function ScreenTitle({ title, right }: { title: string; right?: ReactNode
       <T variant="largeTitle">{title}</T>
       {right}
     </View>
+  );
+}
+
+/** Leaves a modal; falls back to Profile when it was opened with no screen under it. */
+export function closeModal() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/profile');
+}
+
+/** "Close" text button for the header of a modal screen. */
+export function HeaderClose({ title = 'Close', onPress = closeModal }: { title?: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button">
+      <T style={{ color: Colors.accent, fontWeight: '600', fontSize: 17 }}>{title}</T>
+    </Pressable>
+  );
+}
+
+// ---------- The Frame motif ----------
+
+/** Viewfinder corners around its children: the mark of the Cinemax identity. */
+export function Viewfinder({
+  size,
+  thickness = 2,
+  color = Colors.text,
+  children,
+  style,
+}: {
+  size: number;
+  thickness?: number;
+  color?: string;
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const arm = Math.round(size * 0.28);
+  const corner = { position: 'absolute', width: arm, height: arm, borderColor: color } as const;
+  return (
+    <View style={[{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }, style]}>
+      <View style={[corner, { top: 0, left: 0, borderTopWidth: thickness, borderLeftWidth: thickness }]} />
+      <View style={[corner, { top: 0, right: 0, borderTopWidth: thickness, borderRightWidth: thickness }]} />
+      <View style={[corner, { bottom: 0, left: 0, borderBottomWidth: thickness, borderLeftWidth: thickness }]} />
+      <View style={[corner, { bottom: 0, right: 0, borderBottomWidth: thickness, borderRightWidth: thickness }]} />
+      {children}
+    </View>
+  );
+}
+
+/** The Cinemax mark: viewfinder corners in bone around an acid dot. */
+export function Logo({ size = 56 }: { size?: number }) {
+  const dot = Math.round(size * 0.2);
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel="Cinemax">
+      <Viewfinder size={size} thickness={Math.max(2, Math.round(size * 0.07))}>
+        <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: Colors.accent }} />
+      </Viewfinder>
+    </View>
+  );
+}
+
+export function Field(props: TextInputProps) {
+  return (
+    <TextInput
+      placeholderTextColor={Colors.textMuted}
+      autoCorrect={false}
+      {...props}
+      style={[styles.field, props.style]}
+    />
   );
 }
 
@@ -149,7 +233,7 @@ export function Segmented<K extends string>({
             style={[styles.segment, active && styles.segmentActive]}
             accessibilityRole="tab"
             accessibilityState={{ selected: active }}>
-            <T variant="caption" style={{ fontWeight: '700', color: active ? Colors.background : Colors.textSecondary }}>
+            <T style={{ fontWeight: '600', color: active ? Colors.text : Colors.textSecondary }}>
               {o.label}
             </T>
           </Pressable>
@@ -176,7 +260,7 @@ export function Button({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const fg = kind === 'primary' ? '#fff' : Colors.text;
+  const fg = kind === 'primary' ? Colors.onAccent : Colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -190,12 +274,12 @@ export function Button({
         style,
       ]}>
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <T style={{ color: fg, fontWeight: '700' }}>{title}</T>
+      <T style={{ color: fg, fontWeight: '600' }}>{title}</T>
     </Pressable>
   );
 }
 
-/** Round check button used to mark an episode watched. */
+/** Square check box used to mark an episode watched. */
 export function CheckButton({
   checked,
   onPress,
@@ -218,16 +302,16 @@ export function CheckButton({
         {
           width: size,
           height: size,
-          borderRadius: size / 2,
+          borderRadius: Radius.sm,
           alignItems: 'center',
           justifyContent: 'center',
-          borderWidth: 2,
+          borderWidth: 1.5,
           borderColor: checked ? Colors.success : Colors.border,
           backgroundColor: checked ? Colors.success : 'transparent',
         },
         pressed && { transform: [{ scale: 0.9 }] },
       ]}>
-      {checked ? <Icon name="check" size={size * 0.5} color={Colors.background} /> : null}
+      {checked ? <Icon name="check" size={size * 0.5} color={Colors.onAccent} /> : null}
     </Pressable>
   );
 }
@@ -237,8 +321,10 @@ export function CheckButton({
 export function EmptyState({ icon, title, message, action }: { icon: IconName; title: string; message?: string; action?: ReactNode }) {
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={44} color={Colors.textMuted} />
-      <T variant="heading" style={{ textAlign: 'center' }}>
+      <Viewfinder size={88} color={Colors.textMuted}>
+        <Icon name={icon} size={30} color={Colors.textSecondary} />
+      </Viewfinder>
+      <T variant="section" style={{ textAlign: 'center' }}>
         {title}
       </T>
       {message ? (
@@ -252,16 +338,6 @@ export function EmptyState({ icon, title, message, action }: { icon: IconName; t
 }
 
 export function ErrorState({ error }: { error: unknown }) {
-  if (error instanceof MissingApiKeyError) {
-    return (
-      <EmptyState
-        icon="key"
-        title="Connect to TMDB"
-        message="Cinemax gets show and movie data from The Movie Database. Add your free API key to get started."
-        action={<Button title="Add API key" icon="key" onPress={() => router.push('/settings')} />}
-      />
-    );
-  }
   return <EmptyState icon="tv" title="Something went wrong" message={error instanceof Error ? error.message : String(error)} />;
 }
 
@@ -281,19 +357,29 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.md,
   },
+  field: {
+    color: Colors.text,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 12,
+    fontSize: 15,
+    fontFamily: Fonts.regular,
+    letterSpacing: 0, // native inputs are reused across screens; reset what the code field sets
+  },
   posterFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: Spacing.xs },
-  progressTrack: { height: 4, borderRadius: 2, backgroundColor: Colors.surfaceRaised, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 2 },
+  progressTrack: { height: 2, backgroundColor: Colors.border, overflow: 'hidden' },
+  progressFill: { height: '100%' },
   segmented: {
     flexDirection: 'row',
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.pill,
-    padding: 3,
+    gap: Spacing.xl,
     marginHorizontal: Spacing.lg,
     marginBottom: Spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: Colors.border,
   },
-  segment: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: Radius.pill },
-  segmentActive: { backgroundColor: Colors.text },
+  segment: { paddingVertical: 10, borderBottomWidth: 2, borderBottomColor: 'transparent', marginBottom: -1 },
+  segmentActive: { borderBottomColor: Colors.accent },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

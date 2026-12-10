@@ -1,16 +1,16 @@
 /**
- * Copies TMDB metadata for followed shows into the local database.
+ * Copies show metadata (from the Meilisearch catalogue) for followed shows into the local database.
  * Watch history is never touched here.
  */
-import { db, type ShowRow } from './db';
-import { tmdb, type TvDetails } from './tmdb';
+import { db, touch, type ShowRow } from './db';
+import { getShow } from './meili';
+import type { FullShow } from './tmdb';
 
 const ONE_HOUR = 3_600_000;
 const ENDED = new Set(['Ended', 'Canceled']);
 
-async function saveShow(show: TvDetails, isNew: boolean) {
-  const seasonNumbers = show.seasons.map((s) => s.season_number);
-  const seasons = await tmdb.allSeasons(show.id, seasonNumbers);
+async function saveShow(show: FullShow, isNew: boolean) {
+  const seasons = show.seasons;
   const now = Date.now();
   const runTime = show.episode_run_time?.[0] ?? null;
 
@@ -34,6 +34,7 @@ async function saveShow(show: TvDetails, isNew: boolean) {
         $now: now,
       }
     );
+    if (isNew) await touch('show', show.id, null, now);
 
     const keep: number[] = [];
     for (const season of seasons) {
@@ -59,7 +60,7 @@ async function saveShow(show: TvDetails, isNew: boolean) {
       }
     }
 
-    // Drop episodes TMDB no longer lists (renumbered or removed). Not on first add: nothing to drop.
+    // Drop episodes the catalogue no longer lists (renumbered or removed). Not on first add: nothing to drop.
     if (!isNew && keep.length > 0) {
       await db.runAsync(
         `DELETE FROM episodes WHERE show_id = ? AND id NOT IN (${keep.map(() => '?').join(',')})`,
@@ -71,12 +72,12 @@ async function saveShow(show: TvDetails, isNew: boolean) {
 }
 
 export async function followShow(id: number) {
-  const show = await tmdb.tv(id);
+  const show = await getShow(id);
   await saveShow(show, true);
 }
 
 export async function refreshShow(id: number) {
-  const show = await tmdb.tv(id);
+  const show = await getShow(id);
   await saveShow(show, false);
 }
 

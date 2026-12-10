@@ -1,14 +1,17 @@
 /**
  * React Query wiring. Local database reads use keys under ['db', ...] so that every
- * mutation can refresh the whole UI with a single invalidation; TMDB reads use ['tmdb', ...].
+ * mutation can refresh the whole UI with a single invalidation; catalogue reads use ['catalog', ...].
  */
-import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
+import { QueryClient, keepPreviousData, useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import * as Haptics from 'expo-haptics';
 import { Platform } from 'react-native';
 
 import * as store from './db';
+import { onSyncChange, scheduleSync } from './cloud';
+import { browseTitles, getLists, getMovie, getShow, meiliConfigured, searchTitles, type Lists } from './meili';
+import { todayISO } from './format';
 import { followShow, refreshShow, refreshStaleShows } from './sync';
-import { tmdb, type MovieDetails, type MovieSummary } from './tmdb';
+import type { MovieDetails, MovieSummary } from './tmdb';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,8 +20,12 @@ export const queryClient = new QueryClient({
 });
 
 export function invalidateDb() {
+  scheduleSync(); // back up the change and keep the public profile in step
   return queryClient.invalidateQueries({ queryKey: ['db'] });
 }
+
+// Changes downloaded from other phones: re-read the local database.
+onSyncChange(() => queryClient.invalidateQueries({ queryKey: ['db'] }));
 
 function tick() {
   if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => {});
@@ -41,22 +48,30 @@ export const useLocalEpisodes = (id: number) =>
 export const useLocalMovie = (id: number) =>
   useQuery({ queryKey: ['db', 'movie', id], queryFn: async () => (await store.getMovie(id)) ?? null, ...local });
 
-// ---------- TMDB reads ----------
+// ---------- Catalogue reads (Meilisearch) ----------
 
-export const useTvDetails = (id: number) => useQuery({ queryKey: ['tmdb', 'tv', id], queryFn: () => tmdb.tv(id) });
+export const useTvDetails = (id: number) =>
+  useQuery({ queryKey: ['catalog', 'tv', id], queryFn: ({ signal }) => getShow(id, signal) });
 export const useMovieDetails = (id: number) =>
-  useQuery({ queryKey: ['tmdb', 'movie', id], queryFn: () => tmdb.movie(id) });
-export const useTrendingTv = () => useQuery({ queryKey: ['tmdb', 'trending', 'tv'], queryFn: tmdb.trendingTv });
-export const useTrendingMovies = () =>
-  useQuery({ queryKey: ['tmdb', 'trending', 'movie'], queryFn: tmdb.trendingMovies });
-export const usePopularTv = () => useQuery({ queryKey: ['tmdb', 'popular', 'tv'], queryFn: tmdb.popularTv });
-export const useUpcomingMovies = () =>
-  useQuery({ queryKey: ['tmdb', 'upcoming', 'movie'], queryFn: tmdb.upcomingMovies });
+  useQuery({ queryKey: ['catalog', 'movie', id], queryFn: ({ signal }) => getMovie(id, signal) });
+
+/** All four Discover lists come in one request; each hook picks its own. */
+function useList<K extends keyof Lists>(name: K) {
+  return useQuery({ queryKey: ['catalog', 'lists'], queryFn: ({ signal }) => getLists(signal), select: (l: Lists) => l[name] });
+}
+export const useTrendingTv = () => useList('trending-tv');
+export const useTrendingMovies = () => useList('trending-movie');
+export const usePopularTv = () => useList('popular-tv');
+export const useUpcomingMovies = () => useList('upcoming-movie');
+
 export const useSearch = (query: string) =>
   useQuery({
-    queryKey: ['tmdb', 'search', query],
-    queryFn: () => tmdb.search(query),
+    queryKey: ['search', query],
+    queryFn: ({ signal }) => searchTitles(query, signal),
+    staleTime: Infinity,
     enabled: query.trim().length > 1,
+    // Keep showing the previous letter's results while the next request runs, instead of a spinner.
+    placeholderData: keepPreviousData,
   });
 
 // ---------- Mutations ----------
@@ -101,7 +116,7 @@ export function useSetWatched() {
 
 type MovieInput = MovieSummary | MovieDetails;
 
-function toMovieRow(m: MovieInput) {
+export function toMovieRow(m: MovieInput) {
   return {
     id: m.id,
     title: m.title,
@@ -118,7 +133,7 @@ export function useSaveMovie() {
   return useMutation({
     mutationFn: async ({ movie, watched }: { movie: MovieInput; watched: boolean | null }) => {
       // Runtime matters for stats; summaries from lists/search don't carry it.
-      const full = 'runtime' in movie ? movie : await tmdb.movie(movie.id).catch(() => movie);
+      const full = 'runtime' in movie ? movie : await getMovie(movie.id).catch(() => movie);
       await store.upsertMovie(toMovieRow(full), watched);
     },
     onMutate: tick,
@@ -128,4 +143,50 @@ export function useSaveMovie() {
 
 export function useRemoveMovie() {
   return useMutation({ mutationFn: (id: number) => store.removeMovie(id), onSuccess: invalidateDb });
+}
+
+// ---------- Bulk "mark as seen" ----------
+
+export const useBrowseTitles = (kind: 'tv' | 'movie', query: string) =>
+  useInfiniteQuery({
+    queryKey: ['browse', kind, query.trim()],
+    queryFn: ({ pageParam, signal }) => browseTitles(kind, query, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next,
+    enabled: meiliConfigured,
+    placeholderData: keepPreviousData,
+    staleTime: Infinity,
+  });
+
+export type SeenTarget = { kind: 'tv' | 'movie'; tmdb_id: number };
+
+/** Marks movies watched, and shows followed with every aired episode watched. */
+async function markSeen(items: SeenTarget[], onProgress: (done: number) => void) {
+  const today = todayISO();
+  let done = 0;
+  const failed: SeenTarget[] = [];
+  for (const item of items) {
+    try {
+      if (item.kind === 'movie') {
+        await store.upsertMovie(toMovieRow(await getMovie(item.tmdb_id)), true);
+      } else {
+        if (!(await store.isFollowing(item.tmdb_id))) await followShow(item.tmdb_id);
+        const episodes = await store.getEpisodes(item.tmdb_id);
+        const unwatched = episodes.filter((e) => e.season > 0 && e.air_date && e.air_date <= today && !e.watched_at);
+        await store.setEpisodesWatched(item.tmdb_id, unwatched.map((e) => e.id), true);
+      }
+    } catch (e) {
+      console.warn(`Could not mark ${item.kind} ${item.tmdb_id} as seen`, e);
+      failed.push(item);
+    }
+    onProgress(++done);
+  }
+  return failed;
+}
+
+export function useMarkSeen(onProgress: (done: number) => void) {
+  return useMutation({
+    mutationFn: (items: SeenTarget[]) => markSeen(items, onProgress),
+    onSettled: invalidateDb,
+  });
 }

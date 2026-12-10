@@ -30,7 +30,7 @@ export function DetailHeader({
       <View style={{ height }}>
         {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
         <LinearGradient
-          colors={['rgba(11,11,15,0.35)', 'rgba(11,11,15,0)', Colors.background]}
+          colors={['rgba(16,16,16,0.35)', 'rgba(16,16,16,0)', Colors.background]}
           locations={[0, 0.35, 1]}
           style={StyleSheet.absoluteFill}
         />

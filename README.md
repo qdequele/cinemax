@@ -4,8 +4,9 @@ A personal TV show and movie tracker for iOS and Android: follow shows, tick off
 see what's next and what's airing soon, keep a movie watchlist, and count the hours.
 
 Built with Expo (SDK 58, React Native, TypeScript). Show and movie data comes from
-[TMDB](https://www.themoviedb.org/). Everything you track is stored on the device in SQLite —
-no account, no server.
+[TMDB](https://www.themoviedb.org/), copied into Meilisearch by an import script: the app itself
+never calls TMDB and needs no TMDB key. What you track is stored on the device in SQLite, and your
+account, friends and public profile live in Supabase.
 
 ## Features
 
@@ -18,19 +19,60 @@ no account, no server.
 - **Discover**: search shows and movies, trending and popular carousels.
 - **Profile**: time spent on TV and movies, episode and movie counts.
 - Episode lists refresh automatically (running shows every 12 h, ended shows weekly), and on pull-to-refresh.
+- **Backup**: every followed show, watched episode and saved movie is synced to your account, so a new
+  phone or a reinstall gets the whole history back at sign-in. When two phones disagree, the newest change
+  wins. Settings shows what is backed up and has a Sync now button.
 
 ## Setup
 
-1. Get a free TMDB key: create an account, then go to <https://www.themoviedb.org/settings/api>
-   and copy the **API Read Access Token**.
-2. Install dependencies: `npm install`
-3. Run it:
+1. Copy `.env.example` to `.env` and fill it in: the Meilisearch host and search-only key, and the
+   Supabase URL and publishable key for the app; the Meilisearch admin key and a TMDB key for the
+   import script.
+2. Fill the catalogue once (see below): `node --env-file=.env scripts/meili-import.mjs`
+3. Install dependencies: `npm install`
+4. Run it:
    - iOS simulator: `npx expo run:ios`
    - Android emulator or device: `npx expo run:android`
-4. In the app, open **Profile → Settings** and paste your key.
 
-Optionally, copy `.env.example` to `.env` and set `EXPO_PUBLIC_TMDB_TOKEN` to bake the key into
-your own build (it ends up inside the app bundle, so don't do this for a build you share).
+## Catalogue (Meilisearch)
+
+Everything the app shows about a title comes from two Meilisearch indexes that
+`scripts/meili-import.mjs` fills from TMDB:
+
+- `titles`: one document per show or movie, used for search and "similar titles", and holding what
+  the title's page needs. A show's document also holds every season and episode, which is what the
+  app copies when you follow it.
+- `lists`: Discover's four lists (trending shows, trending movies, popular shows, upcoming movies),
+  one document each.
+
+The app reads them with a search-only key. The TMDB key stays with the script (in `.env`, or in the
+GitHub secrets). Titles, summaries and episode names are in one language, `TMDB_LANGUAGE`.
+
+Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.example`), then pick a mode:
+
+| Command | What it loads | Time |
+| --- | --- | --- |
+| `node --env-file=.env scripts/meili-import.mjs` | The 2,000 most popular shows and the 2,000 most popular movies (`--pages 500` for 10,000 of each) | Minutes |
+| `node --env-file=.env scripts/meili-import.mjs --all` | Every title on TMDB, most popular first, about 1.2 million | About 8 hours |
+| `node --env-file=.env scripts/meili-import.mjs --changes` | Titles TMDB changed since the last run; removes deleted ones | Minutes |
+| `node --env-file=.env scripts/meili-import.mjs --lists` | Only the Discover lists (every other mode also does this) | Seconds |
+
+- **The full import can stop and resume.** It saves its place in `.cache/tmdb/state.json` after every
+  2,000 titles. Run the same command again to continue, or add `--restart` to start over.
+- **Try it first** with `--limit 1000` (the 1,000 most popular of each kind) or with `--dry-run`, which
+  writes the documents to `.cache/tmdb/dry-run.jsonl` instead of Meilisearch.
+- **It leaves some titles out:** adult titles, and titles with neither a poster nor a summary.
+- **Stay current:** after a full import, run `--changes` once a day. On a machine without the saved
+  progress, use `--changes 2` to look back a fixed number of days.
+- **A title the app can't open** ("not in the Cinemax catalogue yet") was left out by the mode you
+  ran: the popular modes load only part of TMDB. The full import loads everything.
+- **Updates on GitHub:** `.github/workflows/search-index-changes.yml` runs `--changes 2` every day at
+  06:30 UTC, and `--lists` every 6 hours. You can also start it by hand from the Actions tab and
+  choose how many days to apply (0 refreshes only the lists). It needs three repository secrets: `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY`.
+  `TMDB_LANGUAGE` is an optional repository variable. GitHub pauses scheduled workflows after 60 days
+  without activity in a public repository; re-enable it from the Actions tab if that happens.
+- **Embeddings:** if the index has an embedder, Meilisearch embeds every new title through it, so it
+  keeps indexing for a while after the script ends.
 
 ## Putting it on your phone
 
@@ -42,13 +84,18 @@ your own build (it ends up inside the app bundle, so don't do this for a build y
 
 | Path | What it does |
 | --- | --- |
-| `src/lib/tmdb.ts` | TMDB API client and types |
+| `src/lib/meili.ts` | Meilisearch reads: search, title details with episodes, Discover lists, people |
+| `src/lib/tmdb.ts` | TMDB data types and image URLs (the app never calls the TMDB API) |
 | `src/lib/db.ts` | SQLite schema, migrations and all queries |
-| `src/lib/sync.ts` | Copies show metadata from TMDB into SQLite, refreshes stale shows |
+| `src/lib/sync.ts` | Copies show metadata from the catalogue into SQLite, refreshes stale shows |
+| `src/lib/history.ts` | Backs up the watch history to Supabase and restores it on other phones |
+| `src/lib/cloud.ts` | Supabase: sign-in, profile library, friends, recommendations, and the sync entry point |
+| `supabase/migrations/` | Supabase schema; apply with `supabase db push --remote` |
 | `src/lib/queries.ts` | React Query hooks; every write invalidates `['db']` so the UI updates |
 | `src/app/(tabs)/` | Shows, Movies, Discover, Profile tabs (native tab bar) |
 | `src/app/show/[id].tsx`, `src/app/movie/[id].tsx` | Detail pages |
-| `src/app/settings.tsx` | TMDB key, language, refresh all |
+| `src/app/settings.tsx` | Backup status and Sync now, refresh all shows |
+| `scripts/meili-import.mjs` | Fills the catalogue from TMDB |
 | `src/components/` | Shared UI |
 
 Checks: `npx tsc --noEmit` and `npx expo lint`.
@@ -56,7 +103,7 @@ Checks: `npx tsc --noEmit` and `npx expo lint`.
 ## Ideas for later
 
 - Import history from a TV Time data export (GDPR request) or a Trakt export.
-- Backup/restore to a file, or sync across devices.
+- Backup/restore to a file.
 - Push notifications when a new episode airs.
 - Ratings, favorites, and per-episode reactions.
 
