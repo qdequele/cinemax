@@ -266,10 +266,6 @@ distribution certificate, a new App Store provisioning profile and the existing 
 
 Checks: `npx tsc --noEmit` and `npx expo lint`.
 
-## Ideas for later
-
-- Backup/restore to a file.
-
 ---
 
 This product uses the TMDB API but is not endorsed or certified by TMDB.
