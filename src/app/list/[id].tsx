@@ -141,13 +141,18 @@ function Header({
       ) : null}
 
       {ready && complete ? (
-        <View style={styles.badge} accessibilityRole="text" accessibilityLabel={`Badge earned: ${badgeLabel(c)}`}>
+        <Pressable
+          style={({ pressed }) => [styles.badge, pressed && { opacity: 0.7 }]}
+          onPress={() => router.push({ pathname: '/card/[id]', params: { id: `list:${c.id}` } })}
+          accessibilityRole="button"
+          accessibilityLabel={`Card earned: ${badgeLabel(c)}. Open the card`}>
           <Icon name="badge" size={28} color={Colors.accent} />
           <View style={{ flex: 1 }}>
             <T style={{ fontWeight: '700' }}>{badgeLabel(c)}</T>
-            <T variant="caption">You’ve seen everything in this list.</T>
+            <T variant="caption">You’ve seen everything in this list. Tap to see your card.</T>
           </View>
-        </View>
+          <Icon name="chevronRight" size={14} color={Colors.textMuted} />
+        </Pressable>
       ) : null}
 
       {ready ? (

@@ -46,7 +46,8 @@
           "enableRemoteNotifications": false
         }
       ],
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,
