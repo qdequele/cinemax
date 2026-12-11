@@ -157,6 +157,27 @@ export const COLLECTIONS = [
     limit: 100,
     source: { name: 'TMDB', url: 'https://www.themoviedb.org/tv/top-rated' },
   },
+  {
+    category: 'best',
+    title: 'NYT: 100 best TV shows of the 21st century',
+    description: 'The New York Times ranking of the best series since 2000, in its order.',
+    ranked: true,
+    // In the ranking's order, matched by hand to TMDB (Twin Peaks is the whole show: the ranking picks The Return).
+    titles: [
+      'tv:1396', 'tv:1438', 'tv:1104', 'tv:76331', 'tv:67070', 'tv:1399', 'tv:2947', 'tv:4608', 'tv:4546', 'tv:65495',
+      'tv:2316', 'tv:4589', 'tv:42282', 'tv:4278', 'tv:1274', 'tv:2996', 'tv:46533', 'tv:102619', 'tv:87108', 'tv:65494',
+      'tv:111803', 'tv:4607', 'tv:1999', 'tv:1406', 'tv:54344', 'tv:42009', 'tv:60059', 'tv:4613', 'tv:43082', 'tv:95396',
+      'tv:14658', 'tv:83867', 'tv:34594', 'tv:61662', 'tv:46648', 'tv:250307', 'tv:1972', 'tv:1407', 'tv:79788', 'tv:249042',
+      'tv:32962', 'tv:124101', 'tv:60574', 'tv:61222', 'tv:61244', 'tv:60839', 'tv:1920', 'tv:1425', 'tv:89905', 'tv:8592',
+      'tv:66573', 'tv:33907', 'tv:66732', 'tv:62476', 'tv:67883', 'tv:58957', 'tv:88728', 'tv:713', 'tv:85702', 'tv:815',
+      'tv:8514', 'tv:95480', 'tv:4507', 'tv:56305', 'tv:115004', 'tv:204284', 'tv:69478', 'tv:69740', 'tv:4533', 'tv:1414',
+      'tv:154385', 'tv:93405', 'tv:73107', 'tv:136315', 'tv:97546', 'tv:106308', 'tv:1421', 'tv:2710', 'tv:1435', 'tv:110971',
+      'tv:87739', 'tv:66859', 'tv:1436', 'tv:1044', 'tv:34549', 'tv:126308', 'tv:95215', 'tv:1405', 'tv:241259', 'tv:8624',
+      'tv:61920', 'tv:66276', 'tv:90972', 'tv:203857', 'tv:1408', 'tv:59659', 'tv:18347', 'tv:69061', 'tv:4586', 'tv:39269',
+    ],
+    limit: 100,
+    source: { name: 'The New York Times', url: 'https://www.nytimes.com/bestTV' },
+  },
 
   // ---------- By genre ----------
   { category: 'genre', title: 'Best French romantic movies', ...best('movie', { with_genres: String(MOVIE.romance), with_origin_country: 'FR' }, 150) },

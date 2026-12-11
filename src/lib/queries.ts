@@ -14,6 +14,7 @@ import {
   collectionsWith,
   getCollection,
   getCollections,
+  getListMembership,
   getLists,
   getMovie,
   getShow,
@@ -91,6 +92,8 @@ export const useCollections = () =>
   useQuery({ queryKey: ['catalog', 'collections'], queryFn: ({ signal }) => getCollections(signal), enabled: meiliConfigured, ...lists });
 export const useCollection = (id: string) =>
   useQuery({ queryKey: ['catalog', 'collection', id], queryFn: ({ signal }) => getCollection(id, signal), ...lists });
+export const useListMembership = () =>
+  useQuery({ queryKey: ['catalog', 'list-membership'], queryFn: ({ signal }) => getListMembership(signal), enabled: meiliConfigured, ...lists });
 export const useCollectionsWith = (kind: 'tv' | 'movie', tmdbId: number) =>
   useQuery({
     queryKey: ['catalog', 'collections-with', kind, tmdbId],
@@ -260,6 +263,33 @@ async function markSeen(items: SeenTarget[], onProgress: (done: number) => void)
 export function useMarkSeen(onProgress: (done: number) => void) {
   return useMutation({
     mutationFn: (items: SeenTarget[]) => markSeen(items, onProgress),
+    onSettled: invalidateDb,
+  });
+}
+
+/** Saves movies to watch and follows shows with nothing marked: for titles not in the library yet. */
+async function addToWatchlist(items: SeenTarget[], onProgress: (done: number) => void) {
+  let done = 0;
+  const failed: SeenTarget[] = [];
+  for (const item of items) {
+    try {
+      if (item.kind === 'movie') {
+        if (!(await store.getMovie(item.tmdb_id))) await store.upsertMovie(toMovieRow(await getMovie(item.tmdb_id)), false);
+      } else if (!(await store.isFollowing(item.tmdb_id))) {
+        await followShow(item.tmdb_id);
+      }
+    } catch (e) {
+      console.warn(`Could not add ${item.kind} ${item.tmdb_id} to the watchlist`, e);
+      failed.push(item);
+    }
+    onProgress(++done);
+  }
+  return failed;
+}
+
+export function useAddToWatchlist(onProgress: (done: number) => void) {
+  return useMutation({
+    mutationFn: (items: SeenTarget[]) => addToWatchlist(items, onProgress),
     onSettled: invalidateDb,
   });
 }

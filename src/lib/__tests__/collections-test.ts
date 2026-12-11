@@ -1,4 +1,4 @@
-import { byCategory, countLabel, listProgress, subtitle } from '../collections';
+import { badgeLabel, byCategory, completedLists, countLabel, listProgress, notInLibrary, subtitle } from '../collections';
 import type { CollectionSummary } from '../meili';
 import type { TitleStatus } from '../progress';
 
@@ -52,5 +52,49 @@ describe('listProgress', () => {
       { kind: 'tv' as const, tmdb_id: 1 }, // same id, other kind
     ];
     expect(listProgress(items, status)).toEqual({ seen: 1, started: 2, total: 4 });
+  });
+});
+
+describe('notInLibrary', () => {
+  it('keeps only titles with no status, in order', () => {
+    const status = new Map<string, TitleStatus>([
+      ['movie:1', 'seen'],
+      ['tv:2', 'watching'],
+      ['movie:3', 'watchlist'],
+    ]);
+    const items = [
+      { kind: 'movie' as const, tmdb_id: 1 },
+      { kind: 'movie' as const, tmdb_id: 4 },
+      { kind: 'tv' as const, tmdb_id: 2 },
+      { kind: 'movie' as const, tmdb_id: 3 },
+      { kind: 'tv' as const, tmdb_id: 5 },
+    ];
+    expect(notInLibrary(items, status).map((i) => i.tmdb_id)).toEqual([4, 5]);
+  });
+});
+
+describe('badgeLabel', () => {
+  it('makes you a fan of a person or a franchise', () => {
+    expect(badgeLabel({ category: 'director', title: 'Christopher Nolan' })).toBe('Fan of Christopher Nolan');
+    expect(badgeLabel({ category: 'franchise', title: 'Star Wars' })).toBe('Fan of Star Wars');
+  });
+  it('says a ranking or genre list is completed', () => {
+    expect(badgeLabel({ category: 'best', title: 'Top rated movies' })).toBe('Completed Top rated movies');
+  });
+});
+
+describe('completedLists', () => {
+  const status = new Map<string, TitleStatus>([
+    ['movie:1', 'seen'],
+    ['tv:2', 'seen'],
+    ['tv:3', 'watching'],
+  ]);
+  it('keeps lists where every title is seen', () => {
+    const lists = [
+      { id: 'done', title_ids: ['movie-1', 'tv-2'] },
+      { id: 'started', title_ids: ['movie-1', 'tv-3'] },
+      { id: 'empty', title_ids: [] },
+    ];
+    expect(completedLists(lists, status).map((l) => l.id)).toEqual(['done']);
   });
 });

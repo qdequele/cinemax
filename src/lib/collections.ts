@@ -50,3 +50,20 @@ export function listProgress(items: Pick<CollectionItem, 'kind' | 'tmdb_id'>[], 
   }
   return { seen, started, total: items.length };
 }
+
+/** The titles of a list not in the library at all (not seen, not started, not on the watchlist), in list order. */
+export function notInLibrary<T extends Pick<CollectionItem, 'kind' | 'tmdb_id'>>(items: T[], status: Map<string, TitleStatus>) {
+  return items.filter((item) => !status.has(`${item.kind}:${item.tmdb_id}`));
+}
+
+/** The badge a completed list earns: "Fan of Christopher Nolan", "Completed Top rated movies". */
+export function badgeLabel(c: Pick<CollectionSummary, 'category' | 'title'>) {
+  return c.category === 'genre' || c.category === 'best' ? `Completed ${c.title}` : `Fan of ${c.title}`;
+}
+
+/** Lists whose every title is seen, in their order. `title_ids` holds "tv-1396"-style ids. */
+export function completedLists<T extends { title_ids: string[] }>(lists: T[], status: Map<string, TitleStatus>) {
+  return lists.filter(
+    (l) => l.title_ids.length > 0 && l.title_ids.every((id) => status.get(id.replace('-', ':')) === 'seen')
+  );
+}

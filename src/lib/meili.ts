@@ -247,6 +247,16 @@ export async function getCollection(id: string, signal?: AbortSignal): Promise<C
   return r.hits[0];
 }
 
+/** Every list with the ids of its titles ("tv-1396"), to find the ones you have completed. */
+export async function getListMembership(signal?: AbortSignal) {
+  const r = await call<{ hits: (Pick<CollectionSummary, 'id' | 'category' | 'title'> & { title_ids: string[] })[] }>(
+    '/indexes/collections/search',
+    { q: '', sort: ['order:asc'], limit: 500, attributesToRetrieve: ['id', 'category', 'title', 'title_ids'] },
+    signal
+  );
+  return r.hits;
+}
+
 /** The lists a title is in, for its page. */
 export async function collectionsWith(kind: 'tv' | 'movie', tmdbId: number, signal?: AbortSignal): Promise<CollectionSummary[]> {
   const r = await call<{ hits: CollectionSummary[] }>(
