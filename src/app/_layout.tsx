@@ -111,6 +111,7 @@ function RootStack() {
         <Stack.Screen name="bulk-seen" options={{ title: 'Already seen' }} />
         <Stack.Screen name="list/[id]" options={{ title: '' }} />
         <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Import history' }} />
+        <Stack.Screen name="country" options={{ presentation: 'modal', title: 'Country' }} />
       </Stack.Protected>
       <Stack.Protected guard={!open}>
         <Stack.Screen name="sign-in" options={{ title: 'Sign in', gestureEnabled: false }} />

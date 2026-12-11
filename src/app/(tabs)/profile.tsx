@@ -9,6 +9,7 @@ import { splitMinutes } from '@/lib/format';
 import { useFavorites, useLibraryStatus, useListMembership, useStats } from '@/lib/queries';
 import { useFriendships, useInbox, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
+import { TMDB_NOTICE } from '@/lib/tmdb';
 
 export default function ProfileScreen() {
   const insets = useTabInsets();
@@ -54,7 +55,7 @@ export default function ProfileScreen() {
       </View>
 
       <T variant="caption" color={Colors.textMuted} style={styles.credit}>
-        Show and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
+        Show and movie data from TMDB. {TMDB_NOTICE}
       </T>
     </ScrollView>
   );
