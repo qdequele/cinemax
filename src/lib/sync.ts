@@ -2,7 +2,7 @@
  * Copies show metadata (from the Meilisearch catalogue) for followed shows into the local database.
  * Watch history is never touched here.
  */
-import { db, touch, type ShowRow } from './db';
+import { db, touch, transaction, type ShowRow } from './db';
 import { getShow } from './meili';
 import type { FullShow } from './tmdb';
 
@@ -14,7 +14,7 @@ export async function saveShow(show: FullShow, isNew: boolean) {
   const now = Date.now();
   const runTime = show.episode_run_time?.[0] ?? null;
 
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     await db.runAsync(
       `INSERT INTO shows (id, name, poster_path, backdrop_path, overview, status, first_air_date, episode_run_time, archived, added_at, synced_at)
        VALUES ($id, $name, $poster, $backdrop, $overview, $status, $first, $runtime, 0, $now, $now)

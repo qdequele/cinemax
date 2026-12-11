@@ -9,7 +9,7 @@
  *   only adds. Rows are written a few hundred to a transaction, with a pause between transactions, so a
  *   history of thousands of episodes keeps the app responsive.
  */
-import { db, touch } from '../db';
+import { db, touch, transaction } from '../db';
 import { getShow } from '../meili';
 import { saveShow } from '../sync';
 import type { FullShow } from '../tmdb';
@@ -79,7 +79,7 @@ export async function applyImport(plan: ImportPlan, progress: Progress = () => {
   const episodes = plan.episodes.filter((e) => !failed.has(e.showId));
   for (let i = 0; i < episodes.length; i += BATCH) {
     progress('Adding watched episodes', i, episodes.length);
-    await db.withTransactionAsync(async () => {
+    await transaction(async () => {
       for (const e of episodes.slice(i, i + BATCH)) {
         const r = await db.runAsync(
           'INSERT OR IGNORE INTO watched_episodes (episode_id, show_id, watched_at) VALUES (?, ?, ?)',
@@ -101,7 +101,7 @@ export async function applyImport(plan: ImportPlan, progress: Progress = () => {
   const movies = await idsIn('movies');
   for (let i = 0; i < plan.movies.length; i += BATCH) {
     progress('Adding movies', i, plan.movies.length);
-    await db.withTransactionAsync(async () => {
+    await transaction(async () => {
       for (const { item, details: d } of plan.movies.slice(i, i + BATCH)) {
         const old = movies.get(d.id);
         if (old && (old.watched_at != null || item.watchedAt === undefined)) {
