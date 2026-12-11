@@ -15,7 +15,10 @@ which nobody sees.
 4. **Create the review account** (below) and check it signs in with a password on a TestFlight build.
 5. **Push the Supabase email subjects** ("Your Showframe code"): `supabase config push`, or edit them in the
    dashboard (Authentication → Emails).
-6. **Upload the screenshots** from `store/screenshots/` (below), fill in the listing, pick the TestFlight build, submit.
+6. **Push the listing to App Store Connect**: `npx eas-cli@latest metadata:push`. It sends `store.config.json`
+   (name, subtitle, categories, description, keywords, promotional text, URLs) and asks you to sign in to Apple
+   the first time. Age rating, App Privacy, copyright and the review contact are still filled in by hand.
+7. **Upload the screenshots** from `store/screenshots/` (below), fill in the listing, pick the TestFlight build, submit.
 
 ## App information
 
@@ -92,7 +95,7 @@ left out of the catalogue). Apple usually lands on 12+ for these answers; accept
 **Keywords (100, comma-separated, no spaces)**
 
 ```
-series,episode,watchlist,tracker,shows,movies,calendar,reminder,binge,film,streaming,watched,tv,progress
+series,episode,watchlist,tracker,shows,movies,calendar,reminder,binge,film,streaming,watched,tv
 ```
 
 (Apple forbids other apps' names in keywords, so TV Time and Trakt appear only in the description, as import

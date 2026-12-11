@@ -1,0 +1,35 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "categories": [
+      "ENTERTAINMENT",
+      "LIFESTYLE"
+    ],
+    "info": {
+      "en-US": {
+        "title": "Showframe",
+        "subtitle": "TV & movie tracker",
+        "description": "Showframe keeps track of every show and movie you watch.\n\nWATCH NEXT\nThe next aired episode of every show you follow, in one list. One tap marks it watched.\n\nUPCOMING\nA calendar of new episodes, day by day. Get a reminder on the day an episode comes out, at the time you choose.\n\nEVERY SHOW, EVERY EPISODE\nSeasons and episodes for each show, with your progress. Mark a whole season, or everything up to an episode, in one go. Archive what you've stopped watching.\n\nMOVIES\nA watchlist for what you want to see and a list of everything you've watched.\n\nWHERE TO WATCH\nThe streaming, rental and purchase services each title is on, in your country.\n\nLISTS WORTH FINISHING\nWhole franchises in release order, a director's films, award winners, the best of every genre and decade. See how much of each you've seen.\n\nCARDS\nHours of TV, daily streaks, shows finished: every milestone earns a collectible card. Share the ones you're proud of.\n\nRATINGS AND REACTIONS\nRate shows and movies from one to five stars, and react to each episode with an emoji.\n\nFRIENDS\nAdd friends, see what they're watching, and recommend them a title with a note.\n\nBRING YOUR HISTORY\nImport the shows, episodes and movies you tracked elsewhere, from a TV Time data export or a Trakt export, with the original watch dates.\n\nYOURS, BACKED UP\nEverything is saved on your iPhone and backed up to your account, so a new phone gets your whole history back. No ads, no trackers. Delete your account from Settings at any time.\n\nShow and movie data and images come from TMDB. This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Where-to-watch data from JustWatch.",
+        "keywords": [
+          "series",
+          "episode",
+          "watchlist",
+          "tracker",
+          "shows",
+          "movies",
+          "calendar",
+          "reminder",
+          "binge",
+          "film",
+          "streaming",
+          "watched",
+          "tv"
+        ],
+        "promoText": "Know what's next in every show you follow. Tick off episodes in one tap, see what airs this week, and get a reminder on release day.",
+        "marketingUrl": "https://showframe.vercel.app",
+        "supportUrl": "https://showframe.vercel.app/support",
+        "privacyPolicyUrl": "https://showframe.vercel.app/privacy"
+      }
+    }
+  }
+}

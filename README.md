@@ -61,9 +61,13 @@ Providers → Apple, with `com.qdequele.Cinemax` under Client IDs; no secret key
 from the app), and a build from your Mac after the capability was added, so Expo can add Sign in with
 Apple to the App ID and the provisioning profile (see TestFlight below).
 
-The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). Only what people see
-changed: the bundle identifier, the EAS slug, the `cinemax://` scheme (kept next to `showframe://`) and the
-local database name are unchanged.
+The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). The app, the GitHub
+repository (`qdequele/showframe`), the Supabase project, the EAS project (`@qdequele/showframe`, which
+replaced `@qdequele/Cinemax` on 2026-12-11 because expo.dev can't rename a slug) and the App Store listing
+(`store.config.json`) are named Showframe. Three things keep the old name: the bundle identifier
+`com.qdequele.Cinemax` (Apple locks it once a build is uploaded), the `cinemax://` scheme (kept next to
+`showframe://` for old links) and the on-device database `cinemax.db` (renaming it would lose people's
+libraries).
 
 The website (landing page, privacy policy and help, linked from the App Store listing and Settings → About) is
 in `website/`; the App Store listing, privacy answers and review notes are in `store/app-store.md`.
@@ -125,7 +129,7 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 - **It leaves some titles out:** adult titles, and titles with neither a poster nor a summary.
 - **Stay current:** after a full import, run `--changes` once a day. On a machine without the saved
   progress, use `--changes 2` to look back a fixed number of days.
-- **A title the app can't open** ("not in the Cinemax catalogue yet") was left out by the mode you
+- **A title the app can't open** ("not in the Showframe catalogue yet") was left out by the mode you
   ran: the popular modes load only part of TMDB. The full import loads everything.
 - **Updates on GitHub:** `.github/workflows/search-index-changes.yml` runs `--changes 2` every day at
   06:30 UTC, and `--lists` every 6 hours. You can also start it by hand from the Actions tab and
@@ -217,7 +221,7 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 
 1. Give the production build its public settings (the same four `EXPO_PUBLIC_` values as `.env`, never
    the admin or TMDB keys):
-   `npx eas-cli@latest env:set production --name EXPO_PUBLIC_MEILI_HOST --value … --visibility plaintext`,
+   `npx eas-cli@latest env:create production --name EXPO_PUBLIC_MEILI_HOST --value … --visibility plaintext`,
    then the same for `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_MEILI_SEARCH_KEY` and
    `EXPO_PUBLIC_SUPABASE_KEY` (sensitive).
 2. Run the first build and upload from your terminal, so EAS can sign in to Apple, create the signing
@@ -227,6 +231,10 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
    (done: 6845740532).
 4. Create an Expo access token (expo.dev → Account settings → Access tokens) and add it to the GitHub
    repository as the `EXPO_TOKEN` secret.
+
+For the `@qdequele/showframe` project (2026-12-11): all four steps are done. The iOS build number was carried
+over from the old project (20, so the next build is 21), and `eas credentials -p ios` linked the existing
+distribution certificate, a new App Store provisioning profile and the existing App Store Connect API key.
 
 ## Code map
 
