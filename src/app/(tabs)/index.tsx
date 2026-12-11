@@ -2,7 +2,7 @@ import { Link, router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, SectionList, StyleSheet, View, useWindowDimensions } from 'react-native';
 
-import { ReactionPrompt, askReaction } from '@/components/marks';
+import { WatchPrompt, askAboutWatch } from '@/components/marks';
 import { openTitleActions } from '@/components/title-actions';
 import {
   Button,
@@ -51,7 +51,7 @@ export default function ShowsScreen() {
       {tab === 'next' && <WatchNext refreshControl={refresh} bottom={insets.bottom} />}
       {tab === 'upcoming' && <Upcoming refreshControl={refresh} bottom={insets.bottom} />}
       {tab === 'all' && <AllShows refreshControl={refresh} bottom={insets.bottom} />}
-      <ReactionPrompt bottom={insets.bottom - Spacing.sm} />
+      <WatchPrompt bottom={insets.bottom - Spacing.sm} />
     </View>
   );
 }
@@ -118,7 +118,7 @@ function WatchNext({ refreshControl, bottom }: ListProps) {
             onPress={() =>
               setWatched.mutate(
                 { showId: item.id, episodeIds: [item.ep_id], watched: true },
-                { onSuccess: () => askReaction(item.ep_id, `${item.name} ${episodeCode(item.season, item.number)}`) }
+                { onSuccess: () => askAboutWatch('episode', item.ep_id, `${item.name} ${episodeCode(item.season, item.number)}`) }
               )
             }
           />

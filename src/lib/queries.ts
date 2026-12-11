@@ -27,6 +27,7 @@ import { showStatus, type TitleStatus } from './progress';
 import { offerEpisodeReminders, scheduleReminderRefresh } from './notifications';
 import { followShow, refreshShow, refreshStaleShows } from './sync';
 import type { MovieDetails, MovieSummary } from './tmdb';
+import type { WatchDetails } from './watch-details';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -203,9 +204,10 @@ export function useSetFavorite() {
   });
 }
 
-export function useSetReaction() {
+export function useSetWatchDetails() {
   return useMutation({
-    mutationFn: ({ episodeId, reaction }: { episodeId: number; reaction: string | null }) => store.setReaction(episodeId, reaction),
+    mutationFn: ({ kind, id, patch }: { kind: 'episode' | 'movie'; id: number; patch: Partial<WatchDetails> }) =>
+      store.setWatchDetails(kind, id, patch),
     onMutate: tick,
     onSuccess: invalidateDb,
   });

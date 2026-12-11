@@ -3,7 +3,7 @@
  * scripts/meili-import.mjs: the `titles` index (details, seasons and episodes) and the `lists`
  * index (Discover's lists). The app only ever holds a search-only key; it cannot change either.
  */
-import type { FullShow, MovieDetails, MovieSummary, TvSummary } from './tmdb';
+import type { CastMember, FullShow, MovieDetails, MovieSummary, TvSummary } from './tmdb';
 
 const HOST = process.env.EXPO_PUBLIC_MEILI_HOST?.replace(/\/$/, '');
 const SEARCH_KEY = process.env.EXPO_PUBLIC_MEILI_SEARCH_KEY;
@@ -133,6 +133,7 @@ type TitleDetails = TitleDocument & {
   seasons?: FullShow['seasons'];
   runtime?: number | null;
   tagline?: string | null;
+  cast?: CastMember[]; // titles imported before the cast was added have none
 };
 
 async function getTitle(kind: 'tv' | 'movie', tmdbId: number, signal?: AbortSignal): Promise<TitleDetails> {
@@ -168,6 +169,7 @@ export async function getShow(tmdbId: number, signal?: AbortSignal): Promise<Ful
     number_of_episodes: d.number_of_episodes ?? 0,
     seasons: d.seasons ?? [],
     next_episode_to_air: d.next_episode_to_air ?? null,
+    cast: d.cast ?? [],
   };
 }
 
@@ -185,6 +187,7 @@ export async function getMovie(tmdbId: number, signal?: AbortSignal): Promise<Mo
     genres: genres(d.genres),
     status: d.status ?? '',
     tagline: d.tagline ?? undefined,
+    cast: d.cast ?? [],
   };
 }
 

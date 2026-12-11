@@ -65,3 +65,11 @@ export function planSeenThrough<E extends Tracked & { id: number }>(eps: E[], th
 export function unmarkCount(eps: Tracked[], through: number) {
   return eps.filter((e) => e.season > 0 && e.season > through && e.watched).length;
 }
+
+/**
+ * Aired episodes of the seasons before `season` that are not watched yet: what marking `season`
+ * as watched leaves behind, so the app can offer to mark them too. Specials never count.
+ */
+export function unwatchedBefore<E extends Tracked>(eps: E[], season: number, today: string): E[] {
+  return eps.filter((e) => e.season < season && !e.watched && hasAired(e, today));
+}
