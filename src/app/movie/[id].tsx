@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Alert, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InLists } from '@/components/collection-card';
 import { DetailHeader } from '@/components/detail-header';
 import { RatingRow, WatchDetailsForm, WatchPrompt, askAboutWatch } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
@@ -94,6 +95,7 @@ export default function MovieScreen() {
           {movie.overview ? <T color={Colors.textSecondary}>{movie.overview}</T> : null}
           {watched && saved ? <WatchDetailsForm kind="movie" id={id} details={saved} cast={full?.cast ?? []} /> : null}
         </DetailHeader>
+        <InLists kind="movie" id={id} />
       </ScrollView>
       <WatchPrompt bottom={insets.bottom + Spacing.lg} />
     </View>

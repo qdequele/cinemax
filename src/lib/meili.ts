@@ -191,6 +191,82 @@ export async function getMovie(tmdbId: number, signal?: AbortSignal): Promise<Mo
   };
 }
 
+// ---------- Collections (curated lists: scripts/collections.mjs) ----------
+
+export type CollectionCategory = 'franchise' | 'director' | 'actor' | 'best' | 'genre';
+
+/** A title in a collection. `note` is the role for an actor's list ("as Walter White"). */
+export type CollectionItem = {
+  kind: 'tv' | 'movie';
+  tmdb_id: number;
+  name: string;
+  year: number | null;
+  date: string | null;
+  poster_path: string | null;
+  note: string | null;
+};
+
+/** What a row of lists needs: no items, only the first posters. */
+export type CollectionSummary = {
+  id: string;
+  category: CollectionCategory;
+  title: string;
+  image_path: string | null; // a person's portrait
+  preview: string[]; // the first posters
+  count: number;
+  movies: number;
+  shows: number;
+};
+
+export type Collection = CollectionSummary & {
+  description: string | null;
+  source: { name: string; url: string | null } | null;
+  ranked: boolean;
+  items: CollectionItem[];
+};
+
+const SUMMARY = ['id', 'category', 'title', 'image_path', 'preview', 'count', 'movies', 'shows'];
+
+/** Every list, in the order of scripts/collections.mjs. A few dozen summaries: one request for all of Discover. */
+export async function getCollections(signal?: AbortSignal): Promise<CollectionSummary[]> {
+  const r = await call<{ hits: CollectionSummary[] }>(
+    '/indexes/collections/search',
+    { q: '', sort: ['order:asc'], limit: 500, attributesToRetrieve: SUMMARY },
+    signal
+  );
+  return r.hits;
+}
+
+export async function getCollection(id: string, signal?: AbortSignal): Promise<Collection> {
+  const r = await call<{ hits: Collection[] }>(
+    '/indexes/collections/search',
+    { q: '', filter: `id = ${JSON.stringify(id)}`, limit: 1 },
+    signal
+  );
+  if (!r.hits[0]) throw new Error('This list is no longer in the catalogue.');
+  return r.hits[0];
+}
+
+/** The lists a title is in, for its page. */
+export async function collectionsWith(kind: 'tv' | 'movie', tmdbId: number, signal?: AbortSignal): Promise<CollectionSummary[]> {
+  const r = await call<{ hits: CollectionSummary[] }>(
+    '/indexes/collections/search',
+    { q: '', filter: `title_ids = "${kind}-${tmdbId}"`, sort: ['order:asc'], limit: 20, attributesToRetrieve: SUMMARY },
+    signal
+  );
+  return r.hits;
+}
+
+/** Lists whose title matches a search ("nolan", "marvel"), shown above the title results. */
+export async function searchCollections(query: string, signal?: AbortSignal): Promise<CollectionSummary[]> {
+  const r = await call<{ hits: CollectionSummary[] }>(
+    '/indexes/collections/search',
+    { q: query, limit: 10, attributesToRetrieve: SUMMARY, attributesToSearchOn: ['title'] },
+    signal
+  );
+  return r.hits;
+}
+
 export type Lists = {
   'trending-tv': TvSummary[];
   'trending-movie': MovieSummary[];

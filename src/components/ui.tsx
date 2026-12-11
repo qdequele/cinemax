@@ -53,6 +53,7 @@ const ICONS = {
   person: { ios: 'person.crop.circle', android: 'account_circle' },
   inbox: { ios: 'tray', android: 'inbox' },
   grid: { ios: 'square.grid.3x3', android: 'grid_view' },
+  list: { ios: 'list.bullet', android: 'list' },
   globe: { ios: 'globe', android: 'public' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;

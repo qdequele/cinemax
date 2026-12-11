@@ -109,6 +109,7 @@ function RootStack() {
         <Stack.Screen name="friends" options={{ title: 'Friends' }} />
         <Stack.Screen name="inbox" options={{ title: 'Recommendations' }} />
         <Stack.Screen name="bulk-seen" options={{ title: 'Already seen' }} />
+        <Stack.Screen name="list/[id]" options={{ title: '' }} />
         <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Import history' }} />
       </Stack.Protected>
       <Stack.Protected guard={!open}>

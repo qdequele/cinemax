@@ -24,6 +24,12 @@ account, friends and public profile live in Supabase.
 - **Episode reactions**: after you tick an episode, a bar asks how it was (😍 😂 😱 😬 😢 😐). The
   reaction shows on the episode row; open the episode to change or clear it.
 - **Discover**: search shows and movies, trending and popular carousels.
+- **Lists**: curated lists on Discover, in five rows: franchises and universes (every Marvel Cinematic
+  Universe film and series, Star Wars, Pixar…), great directors (a filmography in release order), famous
+  actors (their best known roles, with the character), best of all time, and by genre (best French romantic
+  movies, best Korean thrillers…). A list shows how much of it you've seen and can hide what you have; long-press
+  a title to mark it. Searching "nolan" or "marvel" finds the list too, and a title's page shows the lists it is
+  in. See [Lists](#lists) to add one.
 - **Profile**: time spent on TV and movies, episode and movie counts, your favourites.
 - Episode lists refresh automatically (running shows every 12 h, ended shows weekly), and on pull-to-refresh.
 - **Backup**: every followed show, watched episode and saved movie, with its rating, favourite and
@@ -66,6 +72,7 @@ Everything the app shows about a title comes from two Meilisearch indexes that
   app copies when you follow it.
 - `lists`: Discover's four lists (trending shows, trending movies, popular shows, upcoming movies),
   one document each.
+- `collections`: the curated lists (see [Lists](#lists)), one document each with its titles.
 
 The app reads them with a search-only key. The TMDB key stays with the script (in `.env`, or in the
 GitHub secrets). Titles, summaries and episode names are in one language, `TMDB_LANGUAGE`.
@@ -77,10 +84,10 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 | `node --env-file=.env scripts/meili-import.mjs` | The 2,000 most popular shows and the 2,000 most popular movies (`--pages 500` for 10,000 of each) | Minutes |
 | `node --env-file=.env scripts/meili-import.mjs --all` | Every title on TMDB, most popular first, about 1.2 million | About 8 hours |
 | `node --env-file=.env scripts/meili-import.mjs --changes` | Titles TMDB changed since the last run; removes deleted ones | Minutes |
-| `node --env-file=.env scripts/meili-import.mjs --lists` | Only the Discover lists (every other mode also does this) | Seconds |
+| `node --env-file=.env scripts/meili-import.mjs --lists` | Only the Discover lists and the curated lists (every other mode also does this) | Under a minute |
 
 - **The full import can stop and resume.** It saves its place in `.cache/tmdb/state.json` after every
-  2,000 titles. Run the same command again to continue, or add `--restart` to start over.
+  5,000 titles. Run the same command again to continue, or add `--restart` to start over.
 - **Try it first** with `--limit 1000` (the 1,000 most popular of each kind) or with `--dry-run`, which
   writes the documents to `.cache/tmdb/dry-run.jsonl` instead of Meilisearch.
 - **It leaves some titles out:** adult titles, and titles with neither a poster nor a summary.
@@ -99,6 +106,37 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
   (a full import, or `--changes` as titles change); until then, shows are matched by title and year.
 - **Embeddings:** if the index has an embedder, Meilisearch embeds every new title through it, so it
   keeps indexing for a while after the script ends.
+- **Index settings are kept lean for indexing speed.** The `titles` index only filters on `kind`,
+  `tmdb_id`, `tvdb_id` and `imdb_id` (equality only, no facet search), only sorts on `popularity`, and has
+  no word proximity (`proximityPrecision: byAttribute`, no `proximity` ranking rule): on 1.2 million titles,
+  proximity alone took over half of each indexing batch. The script sends settings only when they differ
+  from the live index, since even an unchanged settings update holds up indexing for minutes. Changing
+  them re-indexes every title. Before filtering or sorting on another field in the app, add it in
+  `settings()` in `scripts/meili-import.mjs`.
+
+## Lists
+
+The curated lists are defined in `scripts/collections.mjs`, and every import mode rebuilds them from TMDB
+(`--lists` alone takes under a minute), so a director's new film or a franchise's new entry appears on its own.
+Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `genre`) and a source:
+
+| Source | Gives | Example |
+| --- | --- | --- |
+| `person: 'Name'` | a director's films in release order, or an actor's leading roles, best known first | `{ category: 'director', person: 'Agnès Varda' }` |
+| `collections: [id]` | TMDB film series, in release order | `{ category: 'franchise', title: 'Alien', collections: [8091], sort: 'date' }` |
+| `keyword: id` | every movie and series TMDB tags with it | the Marvel Cinematic Universe (`180547`) |
+| `discover: {…}` | a TMDB discover query: a genre, a country, a studio… | best French romantic movies |
+| `tmdbList: id` | a public list made on themoviedb.org, in its order | a magazine's ranking, built there |
+| `imdb: ['tt…']`, `titles: ['tv:1399']` | titles picked by hand | |
+
+- **Rankings from the press** (a newspaper's 100 best series, say) aren't in TMDB's data: make the list on
+  themoviedb.org (or find one someone made) and add it with `tmdbList`, or list its IMDb ids with `imdb`.
+- **Every listed title can be opened**: the script adds the ones the popular import left out to `titles`.
+- Titles with fewer than 20 TMDB votes (80 for directors, to keep student shorts and music videos out) are left out
+  unless they come out within two years or were picked by hand.
+- A list removed from the file leaves the index at the next run. `--dry-run` writes them to
+  `.cache/tmdb/collections.jsonl` instead.
+- The app's search key must be allowed to read the `collections` index (keys created for every index already are).
 
 ## Episode reminders
 
@@ -173,6 +211,9 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 | `src/lib/import/` | Export readers (`tvtime.ts`, `trakt.ts`, zip and CSV in `read.ts`, `csv.ts`), catalogue matching (`match.ts`) and the batched write into SQLite (`apply.ts`) |
 | `fixtures/import/` | Sample TV Time and Trakt exports for testing; `node fixtures/import/build.mjs` rebuilds them |
 | `scripts/meili-import.mjs` | Fills the catalogue from TMDB |
+| `scripts/collections.mjs` | The curated lists: which directors, actors, franchises, genres and rankings |
+| `src/lib/collections.ts` | List rows, labels and how much of a list you've seen (tested in `src/lib/__tests__/`) |
+| `src/app/list/[id].tsx`, `src/components/collection-card.tsx` | A list's page; list cards and rows on Discover and title pages |
 | `src/components/marks.tsx` | Rating stars, favourite button, episode reactions and the reaction prompt |
 | `src/components/` | Shared UI |
 
