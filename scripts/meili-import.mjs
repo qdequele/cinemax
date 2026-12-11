@@ -571,6 +571,9 @@ async function importAll() {
 }
 
 async function importChanges() {
+  // The daily run also puts the index settings back if an older copy of this script changed them.
+  // It sends nothing when they already match.
+  await prepareIndex();
   const state = loadState();
   const today = new Date();
   const days = Number(option('--changes') ?? 0);
