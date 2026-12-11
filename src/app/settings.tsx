@@ -2,14 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { ReminderSettings } from '@/components/reminder-settings';
-import { Button, HeaderClose, T } from '@/components/ui';
+import { Button, HeaderClose, Icon, T } from '@/components/ui';
 import { Colors, Spacing } from '@/constants/theme';
 import { syncNow } from '@/lib/cloud';
 import { backedUpCounts, pendingChanges, useSyncStatus } from '@/lib/history';
 import { useRefreshAll } from '@/lib/queries';
+import { useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
+import { supabaseConfigured, useSession } from '@/lib/supabase';
 import { TMDB_LOGO, TMDB_NOTICE } from '@/lib/tmdb';
 import { countryName, getChosenCountry, useWatchCountries, useWatchCountry } from '@/lib/watch-providers';
 
@@ -76,6 +78,49 @@ function Backup() {
   );
 }
 
+/** Sign-in and privacy: the password, whether the watchlist is public, and signing out. Only when signed in. */
+function Account() {
+  const { session } = useSession();
+  const { data: profile } = useMyProfile();
+  const update = useUpdateProfile();
+  const signOut = useSignOut();
+
+  if (!supabaseConfigured || !session) return null;
+
+  return (
+    <View style={styles.group}>
+      <T variant="label">Account</T>
+      <View style={styles.switchRow}>
+        <Icon name="globe" size={18} color={Colors.textSecondary} />
+        <View style={{ flex: 1 }}>
+          <T>Public watchlist</T>
+          <T variant="caption">Show your watchlist on your profile</T>
+        </View>
+        <Switch
+          value={!!profile?.watchlist_public}
+          disabled={!profile || update.isPending}
+          onValueChange={(v) => update.mutate({ watchlist_public: v })}
+          trackColor={{ true: Colors.accent }}
+        />
+      </View>
+      <T variant="caption">Set a password to sign in without waiting for an email code.</T>
+      <Button title="Password" icon="lock" kind="secondary" onPress={() => router.push('/password')} />
+      <Button
+        title="Sign out"
+        icon="signOut"
+        kind="ghost"
+        loading={signOut.isPending}
+        onPress={() =>
+          Alert.alert('Sign out?', 'Your shows and movies stay on this phone.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Sign out', style: 'destructive', onPress: () => signOut.mutate() },
+          ])
+        }
+      />
+    </View>
+  );
+}
+
 function WatchCountry() {
   const country = useWatchCountry();
   const countries = useWatchCountries();
@@ -115,6 +160,7 @@ export default function SettingsScreen() {
           headerRight: () => <HeaderClose />,
         }}
       />
+      <Account />
       <Backup />
       <ReminderSettings />
       <WatchCountry />
@@ -147,5 +193,6 @@ export default function SettingsScreen() {
 const styles = StyleSheet.create({
   container: { padding: Spacing.lg, gap: Spacing.xl },
   group: { gap: Spacing.sm },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: Spacing.xs },
   tmdbLogo: { width: 120, height: 16, marginVertical: Spacing.xs },
 });
