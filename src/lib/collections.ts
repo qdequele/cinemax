@@ -12,6 +12,9 @@ export const CATEGORIES: { key: CollectionCategory; title: string }[] = [
   { key: 'director', title: 'Great directors' },
   { key: 'actor', title: 'Famous actors' },
   { key: 'best', title: 'Best of all time' },
+  { key: 'decade', title: 'By decade' },
+  { key: 'country', title: 'Around the world' },
+  { key: 'holiday', title: 'Seasonal' },
   { key: 'genre', title: 'By genre' },
 ];
 
@@ -56,9 +59,11 @@ export function notInLibrary<T extends Pick<CollectionItem, 'kind' | 'tmdb_id'>>
   return items.filter((item) => !status.has(`${item.kind}:${item.tmdb_id}`));
 }
 
+const FAN_OF = new Set<CollectionCategory>(['director', 'actor', 'franchise']);
+
 /** The badge a completed list earns: "Fan of Christopher Nolan", "Completed Top rated movies". */
 export function badgeLabel(c: Pick<CollectionSummary, 'category' | 'title'>) {
-  return c.category === 'genre' || c.category === 'best' ? `Completed ${c.title}` : `Fan of ${c.title}`;
+  return FAN_OF.has(c.category) ? `Fan of ${c.title}` : `Completed ${c.title}`;
 }
 
 /** Lists whose every title is seen, in their order. `title_ids` holds "tv-1396"-style ids. */

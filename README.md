@@ -118,7 +118,7 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 
 The curated lists are defined in `scripts/collections.mjs`, and every import mode rebuilds them from TMDB
 (`--lists` alone takes under a minute), so a director's new film or a franchise's new entry appears on its own.
-Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `genre`) and a source:
+Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `decade`, `country`, `holiday`, `genre`) and a source:
 
 | Source | Gives | Example |
 | --- | --- | --- |

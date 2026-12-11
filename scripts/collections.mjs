@@ -36,6 +36,12 @@ const best = (kind, filters, minVotes = 200) => ({
   discover: { sort_by: 'vote_average.desc', 'vote_count.gte': String(minVotes), ...filters },
 });
 
+/** TMDB keyword ids used below (themoviedb.org/keyword/<id>). */
+const KEYWORD = { christmas: 207317, halloween: 3335 };
+
+/** A release-date filter for the ten years from `start` (1990 → 1990-01-01 to 1999-12-31). */
+const decade = (field, start) => ({ [`${field}.gte`]: `${start}-01-01`, [`${field}.lte`]: `${start + 9}-12-31` });
+
 /** Series genres that aren't fiction: news, reality, talk shows. */
 const NOT_FICTION = '10763,10764,10767';
 
@@ -178,6 +184,52 @@ export const COLLECTIONS = [
     limit: 100,
     source: { name: 'The New York Times', url: 'https://www.nytimes.com/bestTV' },
   },
+
+  // ---------- By decade ----------
+  { category: 'decade', title: 'Best movies of the 2020s', ...best('movie', decade('primary_release_date', 2020), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 2010s', ...best('movie', decade('primary_release_date', 2010), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 2000s', ...best('movie', decade('primary_release_date', 2000), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1990s', ...best('movie', decade('primary_release_date', 1990), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1980s', ...best('movie', decade('primary_release_date', 1980), 2000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1970s', ...best('movie', decade('primary_release_date', 1970), 1000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1960s', ...best('movie', decade('primary_release_date', 1960), 800), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1950s', ...best('movie', decade('primary_release_date', 1950), 500), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2020s', ...best('tv', { ...decade('first_air_date', 2020), without_genres: NOT_FICTION }, 1000), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2010s', ...best('tv', { ...decade('first_air_date', 2010), without_genres: NOT_FICTION }, 1000), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2000s', ...best('tv', { ...decade('first_air_date', 2000), without_genres: NOT_FICTION }, 500), limit: 50 },
+  { category: 'decade', title: 'Best series of the 1990s', ...best('tv', { ...decade('first_air_date', 1990), without_genres: NOT_FICTION }, 300), limit: 50 },
+  { category: 'decade', title: 'Best series of the 1980s', ...best('tv', { ...decade('first_air_date', 1980), without_genres: NOT_FICTION }, 100), limit: 50 },
+
+  // ---------- Around the world ----------
+  // TMDB counts co-productions for every country involved, and a small country's best rated titles with few votes are
+  // often fan-rated: the vote floors are as high as each country's catalogue allows.
+  { category: 'country', title: 'Best American movies', ...best('movie', { with_origin_country: 'US' }, 3000) },
+  { category: 'country', title: 'Best British movies', ...best('movie', { with_origin_country: 'GB' }, 3000) },
+  { category: 'country', title: 'Best French movies', ...best('movie', { with_origin_country: 'FR' }, 500) },
+  { category: 'country', title: 'Best Italian movies', ...best('movie', { with_origin_country: 'IT' }, 300) },
+  { category: 'country', title: 'Best Spanish movies', ...best('movie', { with_origin_country: 'ES' }, 300) },
+  { category: 'country', title: 'Best German movies', ...best('movie', { with_origin_country: 'DE' }, 300) },
+  { category: 'country', title: 'Best Japanese movies', ...best('movie', { with_origin_country: 'JP' }, 300) },
+  { category: 'country', title: 'Best Korean movies', ...best('movie', { with_origin_country: 'KR' }, 500) },
+  { category: 'country', title: 'Best Hong Kong movies', ...best('movie', { with_origin_country: 'HK' }, 300) },
+  { category: 'country', title: 'Best Chinese movies', ...best('movie', { with_origin_country: 'CN' }, 300) },
+  { category: 'country', title: 'Best Indian movies', ...best('movie', { with_origin_country: 'IN' }, 300) },
+  { category: 'country', title: 'Best Danish movies', ...best('movie', { with_origin_country: 'DK' }, 300) },
+  { category: 'country', title: 'Best Swedish movies', ...best('movie', { with_origin_country: 'SE' }, 300) },
+  { category: 'country', title: 'Best Mexican movies', ...best('movie', { with_origin_country: 'MX' }, 300) },
+  { category: 'country', title: 'Best Brazilian movies', ...best('movie', { with_origin_country: 'BR' }, 300) },
+  { category: 'country', title: 'Best Argentinian movies', ...best('movie', { with_origin_country: 'AR' }, 150) },
+  { category: 'country', title: 'Best American series', ...best('tv', { with_origin_country: 'US', without_genres: NOT_FICTION }, 1000) },
+  { category: 'country', title: 'Best British series', ...best('tv', { with_origin_country: 'GB', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best Korean series', ...best('tv', { with_origin_country: 'KR', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best Japanese series', ...best('tv', { with_origin_country: 'JP', without_genres: NOT_FICTION }, 200) },
+  { category: 'country', title: 'Best Spanish series', ...best('tv', { with_origin_country: 'ES', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best German series', ...best('tv', { with_origin_country: 'DE', without_genres: NOT_FICTION }, 300) },
+
+  // ---------- Seasonal ----------
+  { category: 'holiday', title: 'Best Christmas movies', ...best('movie', { with_keywords: String(KEYWORD.christmas) }, 500), limit: 50 },
+  { category: 'holiday', title: 'Best Halloween movies', ...best('movie', { with_keywords: String(KEYWORD.halloween) }, 300), limit: 50 },
+  { category: 'holiday', title: 'Horror for Halloween night', ...best('movie', { with_genres: String(MOVIE.horror) }, 2000), limit: 50 },
 
   // ---------- By genre ----------
   { category: 'genre', title: 'Best French romantic movies', ...best('movie', { with_genres: String(MOVIE.romance), with_origin_country: 'FR' }, 150) },

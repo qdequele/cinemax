@@ -80,6 +80,7 @@ describe('badgeLabel', () => {
   });
   it('says a ranking or genre list is completed', () => {
     expect(badgeLabel({ category: 'best', title: 'Top rated movies' })).toBe('Completed Top rated movies');
+    expect(badgeLabel({ category: 'decade', title: 'Best movies of the 1990s' })).toBe('Completed Best movies of the 1990s');
   });
 });
 
