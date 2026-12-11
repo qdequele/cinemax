@@ -1,16 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Stack, router } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
 import { ReminderSettings } from '@/components/reminder-settings';
 import { Button, HeaderClose, Icon, T } from '@/components/ui';
+import { PRIVACY_URL, SUPPORT_URL } from '@/constants/site';
 import { Colors, Spacing } from '@/constants/theme';
 import { syncNow } from '@/lib/cloud';
 import { backedUpCounts, pendingChanges, useSyncStatus } from '@/lib/history';
 import { useRefreshAll } from '@/lib/queries';
-import { useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
+import { useDeleteAccount, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
 import { TMDB_LOGO, TMDB_NOTICE } from '@/lib/tmdb';
 import { countryName, getChosenCountry, useWatchCountries, useWatchCountry } from '@/lib/watch-providers';
@@ -78,12 +80,31 @@ function Backup() {
   );
 }
 
-/** Sign-in and privacy: the password, whether the watchlist is public, and signing out. Only when signed in. */
+/** Sign-in and privacy: the password, whether the watchlist is public, signing out and deleting the account. Only when signed in. */
 function Account() {
   const { session } = useSession();
   const { data: profile } = useMyProfile();
   const update = useUpdateProfile();
   const signOut = useSignOut();
+  const deleteAccount = useDeleteAccount();
+
+  const confirmDelete = () =>
+    Alert.alert(
+      'Delete your account?',
+      'Your profile, friends, recommendations, cards and backed-up history are deleted from our servers for good. The shows and movies on this phone stay here.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete account',
+          style: 'destructive',
+          onPress: () =>
+            deleteAccount.mutate(undefined, {
+              onSuccess: () => Alert.alert('Account deleted', 'Your account and everything saved with it are gone.'),
+              onError: (e) => Alert.alert('Could not delete your account', e.message),
+            }),
+        },
+      ]
+    );
 
   if (!supabaseConfigured || !session) return null;
 
@@ -117,6 +138,7 @@ function Account() {
           ])
         }
       />
+      <Button title="Delete account" kind="ghost" loading={deleteAccount.isPending} onPress={confirmDelete} />
     </View>
   );
 }
@@ -146,6 +168,10 @@ function About() {
       <Image source={{ uri: TMDB_LOGO }} style={styles.tmdbLogo} contentFit="contain" accessibilityLabel="TMDB" />
       <T variant="caption">{TMDB_NOTICE} Show and movie information, images and cast come from TMDB.</T>
       <T variant="caption">Where to watch: streaming, rental and purchase availability data from JustWatch.</T>
+      <View style={{ flexDirection: 'row', gap: Spacing.md }}>
+        <Button title="Privacy policy" kind="ghost" style={{ flex: 1 }} onPress={() => WebBrowser.openBrowserAsync(PRIVACY_URL)} />
+        <Button title="Help & contact" kind="ghost" style={{ flex: 1 }} onPress={() => WebBrowser.openBrowserAsync(SUPPORT_URL)} />
+      </View>
     </View>
   );
 }

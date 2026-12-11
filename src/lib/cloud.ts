@@ -175,6 +175,16 @@ export async function signOut() {
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Deletes the account and everything stored with it on the server, then signs this phone out. The shows and
+ * movies on this phone stay on it. Runs the `delete-account` Edge Function, which holds the admin key.
+ */
+export async function deleteAccount() {
+  const { error } = await supabase.functions.invoke('delete-account', { body: {} });
+  if (error) throw new Error(error.message);
+  await signOut();
+}
+
 // ---------- My profile ----------
 
 export async function getMyProfile(): Promise<Profile | null> {
@@ -449,6 +459,29 @@ export async function searchUsers(query: string) {
       .limit(20)
   ) as Pick<Profile, 'id' | 'username' | 'display_name'>[];
   return rows.filter((r) => r.username);
+}
+
+// ---------- Blocking and reporting ----------
+
+export type ReportReason = 'spam' | 'harassment' | 'inappropriate' | 'impersonation' | 'other';
+
+/** The ids of the people I blocked. */
+export async function getBlocked(): Promise<string[]> {
+  const rows = check(await supabase.from('blocks').select('blocked')) as { blocked: string }[];
+  return rows.map((r) => r.blocked);
+}
+
+/** Blocks someone: ends the friendship and drops their recommendations to me (see block_user in the migrations). */
+export async function blockUser(id: string) {
+  check(await supabase.rpc('block_user', { p_user: id }));
+}
+
+export async function unblockUser(id: string) {
+  check(await supabase.from('blocks').delete().eq('blocker', me()).eq('blocked', id));
+}
+
+export async function reportUser(id: string, reason: ReportReason, details?: string) {
+  check(await supabase.from('reports').insert({ reporter: me(), reported: id, reason, details: details?.trim() || null }));
 }
 
 // ---------- Friends ----------

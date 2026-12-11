@@ -111,7 +111,7 @@ function Working({ step }: { step: Step }) {
         {step.total > 0 ? ` · ${step.done.toLocaleString()} of ${step.total.toLocaleString()}` : '…'}
       </T>
       {step.total > 0 ? <ProgressBar value={step.done / step.total} style={{ alignSelf: 'stretch' }} /> : null}
-      <T variant="caption">Keep Cinemax open until this finishes.</T>
+      <T variant="caption">Keep Showframe open until this finishes.</T>
     </View>
   );
 }

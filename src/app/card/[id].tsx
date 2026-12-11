@@ -184,7 +184,7 @@ function CardView({ shown, owner, isMine, reveal }: { shown: Shown; owner: strin
           {!locked && owner ? (
             <T style={styles.caption}>
               {`@${owner}’s collection · `}
-              <T style={[styles.caption, { color: Colors.accent }]}>cinemax</T>
+              <T style={[styles.caption, { color: Colors.accent }]}>showframe</T>
             </T>
           ) : null}
         </View>

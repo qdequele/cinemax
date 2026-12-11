@@ -126,7 +126,7 @@ function CodeSignIn() {
       ) : (
         <View style={styles.group}>
           <Logo size={64} />
-          <T variant="largeTitle">Welcome to Cinemax</T>
+          <T variant="largeTitle">Welcome to Showframe</T>
           <T variant="caption">
             Sign in or create an account with Apple or your email. You get a public profile, friends, and recommendations
             from them. Your watch history stays on this phone; only the list of titles and how far you got is shared.

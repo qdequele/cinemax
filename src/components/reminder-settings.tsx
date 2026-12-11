@@ -47,7 +47,7 @@ export function ReminderSettings() {
     setSettings(getReminderSettings());
     permission.refetch();
     if (!ok) {
-      Alert.alert('Notifications are off', 'Allow notifications for Cinemax in Settings to get episode reminders.', [
+      Alert.alert('Notifications are off', 'Allow notifications for Showframe in Settings to get episode reminders.', [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -76,7 +76,7 @@ export function ReminderSettings() {
       {blocked ? (
         <>
           <T variant="caption" color={Colors.danger}>
-            Notifications are turned off for Cinemax in the system settings.
+            Notifications are turned off for Showframe in the system settings.
           </T>
           <Button title="Open Settings" kind="secondary" onPress={() => Linking.openSettings()} />
         </>

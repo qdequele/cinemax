@@ -144,7 +144,7 @@ async function getTitle(kind: 'tv' | 'movie', tmdbId: number, signal?: AbortSign
   );
   const d = r.hits[0];
   // `status` is only there once the import has stored the title's details.
-  if (!d || d.status === undefined) throw new Error(`This ${kind === 'tv' ? 'show' : 'movie'} is not in the Cinemax catalogue yet.`);
+  if (!d || d.status === undefined) throw new Error(`This ${kind === 'tv' ? 'show' : 'movie'} is not in the Showframe catalogue yet.`);
   return d;
 }
 

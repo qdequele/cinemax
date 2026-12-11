@@ -1,4 +1,4 @@
-# Cinemax
+# Showframe
 
 A personal TV show and movie tracker for iOS and Android: follow shows, tick off episodes,
 see what's next and what's airing soon, keep a movie watchlist, and count the hours.
@@ -44,7 +44,11 @@ account, friends and public profile live in Supabase.
   the show. See below.
 - **Accounts**: sign in with Apple (iOS) or with a code sent by email, then pick a username. A password
   can be added from the profile. Apple shares your name only on the first sign-in; it becomes the profile
-  name if you have none.
+  name if you have none. Settings → Account → Delete account removes the account and everything stored with
+  it on the server (the `delete-account` Edge Function); the library on the phone stays.
+- **Report and block**: ⋯ on any profile. Blocking ends the friendship, drops their recommendations and stops
+  requests and recommendations both ways (`block_user` in the moderation migration). Reports go to the
+  `reports` table, read in the Supabase dashboard: check it daily, the help page promises 24 hours.
 - **Where to watch**: each show and movie page lists the services it's on (stream, free, free with ads,
   rent, buy) in your country: your phone's region, or one you pick in Settings → Where to watch. Tap a
   service to open TMDB's page for the title, which links on to the offers. The data is JustWatch's,
@@ -56,6 +60,16 @@ Sign in with Apple needs, once: the Apple provider turned on in Supabase (Authen
 Providers → Apple, with `com.qdequele.Cinemax` under Client IDs; no secret key is needed for sign-in
 from the app), and a build from your Mac after the capability was added, so Expo can add Sign in with
 Apple to the App ID and the provisioning profile (see TestFlight below).
+
+The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). Only what people see
+changed: the bundle identifier, the EAS slug, the `cinemax://` scheme (kept next to `showframe://`) and the
+local database name are unchanged.
+
+The website (landing page, privacy policy and help, linked from the App Store listing and Settings → About) is
+in `website/`; the App Store listing, privacy answers and review notes are in `store/app-store.md`.
+
+Account deletion needs, once: `supabase functions deploy delete-account` (it uses the project's own service
+key, no secret to set).
 
 Where to watch needs, once: the `watch-providers` Edge Function deployed, with a TMDB key in its
 secrets. The app has no TMDB key; it calls this function with its publishable key, and the function asks

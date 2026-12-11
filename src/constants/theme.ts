@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /**
  * The "Frame" identity: ink and bone, an editorial serif, one acid highlight.
- * Cinemax is dark-only: posters and backdrops read best on a near-black canvas.
+ * Showframe is dark-only: posters and backdrops read best on a near-black canvas.
  */
 export const Colors = {
   background: '#101010', // Ink

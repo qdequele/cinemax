@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "Cinemax",
+    "name": "Showframe",
     "slug": "Cinemax",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "cinemax",
+    "scheme": ["showframe", "cinemax"],
     "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",

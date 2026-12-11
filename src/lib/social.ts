@@ -72,6 +72,33 @@ export function useRecommend() {
   });
 }
 
+export function useBlocked() {
+  const { session } = useSession();
+  return useQuery({ queryKey: ['cloud', 'blocked'], queryFn: cloud.getBlocked, enabled: !!session });
+}
+
+export function useBlockAction() {
+  return useMutation({
+    mutationFn: ({ action, id }: { action: 'block' | 'unblock'; id: string }) =>
+      action === 'block' ? cloud.blockUser(id) : cloud.unblockUser(id),
+    onSuccess: refresh,
+  });
+}
+
+export function useReport() {
+  return useMutation({
+    mutationFn: ({ id, reason, details }: { id: string; reason: cloud.ReportReason; details?: string }) =>
+      cloud.reportUser(id, reason, details),
+  });
+}
+
+export function useDeleteAccount() {
+  return useMutation({
+    mutationFn: cloud.deleteAccount,
+    onSuccess: () => queryClient.removeQueries({ queryKey: ['cloud'] }),
+  });
+}
+
 export function useSignOut() {
   return useMutation({
     mutationFn: cloud.signOut,

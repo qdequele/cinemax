@@ -364,8 +364,8 @@ export const cardNumber = (num: number) => `No. ${String(num).padStart(3, '0')}`
 
 /** What to post with a shared card. */
 export function shareText(c: Pick<CardFace, 'title' | 'rarity'>, username?: string | null) {
-  const line = `I just unlocked “${c.title}”, a ${RARITIES[c.rarity].label.toLowerCase()} card on Cinemax 🎬`;
-  return username ? `${line}\nMy collection: @${username} on Cinemax` : line;
+  const line = `I just unlocked “${c.title}”, a ${RARITIES[c.rarity].label.toLowerCase()} card on Showframe 🎬`;
+  return username ? `${line}\nMy collection: @${username} on Showframe` : line;
 }
 
 /** Earned cards, rarest first, then most recent. The order of the profile's showcase. */

@@ -118,7 +118,7 @@ export async function offerEpisodeReminders() {
   if (!remindersSupported || getSetting(KEYS.enabled) !== undefined || getSetting(KEYS.offered)) return;
   setSetting(KEYS.offered, '1');
   if ((await getPermissionState()) === 'denied') return;
-  Alert.alert('Know when new episodes air?', 'Cinemax can remind you on the day a new episode of a show you follow comes out.', [
+  Alert.alert('Know when new episodes air?', 'Showframe can remind you on the day a new episode of a show you follow comes out.', [
     { text: 'Not now', style: 'cancel' },
     { text: 'Remind me', onPress: () => void enableEpisodeReminders() },
   ]);
@@ -290,7 +290,7 @@ export function useReminderLinks(ready: boolean) {
  * way as real ones, so the tap-to-open path can be tried without waiting for an air date.
  */
 export async function sendTestReminder(seconds = 5): Promise<string> {
-  if (!(await enableEpisodeReminders())) throw new Error('Notifications are not allowed for Cinemax.');
+  if (!(await enableEpisodeReminders())) throw new Error('Notifications are not allowed for Showframe.');
   const ep = await db.getFirstAsync<EpisodeDue>(
     `SELECT e.show_id, s.name AS show_name, e.season, e.number, e.name AS ep_name, e.air_date
      FROM episodes e JOIN shows s ON s.id = e.show_id
