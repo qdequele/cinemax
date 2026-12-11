@@ -21,12 +21,26 @@
  *   award: 'Q102427'        the winners of an award, most recent first, from Wikidata (the Q number on
  *                            wikidata.org; add `kind: 'tv'` for a series award). Check that Wikidata lists
  *                            every winner first: its coverage varies from one award to another.
+ *   winners: [[2026, 'tv:250307'], …]   an award's winners listed by hand, as [ceremony year, TMDB id]
+ *                            (see scripts/award-winners.mjs), for awards Wikidata lists only in part.
  *   titles: ['movie:11', 'tv:82856', …]   TMDB ids, added to whatever the source above found.
  *
  * Options: `title` (required except for people), `description`, `limit` (default 40), `ranked` (show the
  * position, for "best of" lists), `minVotes` (leave out titles with fewer TMDB votes; default 20),
  * `sort: 'date'` (release order), `source` ({ name, url } shown as the list's credit).
  */
+
+import {
+  BAFTA,
+  CESAR,
+  EMMY_COMEDY,
+  EMMY_DRAMA,
+  EMMY_LIMITED,
+  GOLDEN_GLOBE_COMEDY,
+  GOLDEN_GLOBE_DRAMA,
+  GOLDEN_GLOBE_TV_COMEDY,
+  GOLDEN_GLOBE_TV_DRAMA,
+} from './award-winners.mjs';
 
 /** TMDB genre ids used below. */
 const MOVIE = { action: 28, animation: 16, comedy: 35, crime: 80, documentary: 99, drama: 18, horror: 27, romance: 10749, scifi: 878, thriller: 53, war: 10752, western: 37 };
@@ -235,8 +249,8 @@ export const COLLECTIONS = [
   { category: 'holiday', title: 'Horror for Halloween night', ...best('movie', { with_genres: String(MOVIE.horror) }, 2000), limit: 50 },
 
   // ---------- Awards ----------
-  // Only awards whose winners Wikidata lists completely (checked in December 2026). Not yet: the César, the BAFTA,
-  // the Golden Globes and the Emmys, where half the winners or more are missing.
+  // `award` lists come from Wikidata, which lists these winners completely (checked in December 2026). It misses
+  // half or more of the César, BAFTA, Golden Globe and Emmy winners: those are listed by hand in award-winners.mjs.
   { category: 'award', title: 'Oscar for Best Picture', description: 'Every film that won the Academy Award for Best Picture, most recent first.', award: 'Q102427', limit: 120 },
   { category: 'award', title: 'Oscar for Best International Feature', description: 'Every winner of the Academy Award for the best film not in English, most recent first.', award: 'Q105304', limit: 120 },
   { category: 'award', title: 'Oscar for Best Animated Feature', description: 'Every winner since the award began in 2002, most recent first.', award: 'Q106800', limit: 120 },
@@ -244,6 +258,15 @@ export const COLLECTIONS = [
   { category: 'award', title: "Palme d'Or", description: 'Every film that won the top prize of the Cannes Film Festival, most recent first.', award: 'Q179808', limit: 120 },
   { category: 'award', title: 'Golden Lion', description: 'Every film that won the top prize of the Venice Film Festival, most recent first.', award: 'Q209459', limit: 120 },
   { category: 'award', title: 'Golden Bear', description: 'Every film that won the top prize of the Berlin Film Festival, most recent first.', award: 'Q154590', limit: 120 },
+  { category: 'award', title: 'César for Best Film', description: 'Every film that won the César for Best Film, most recent first.', winners: CESAR, limit: 120 },
+  { category: 'award', title: 'BAFTA for Best Film', description: 'Every film that won the BAFTA for Best Film, most recent first.', winners: BAFTA, limit: 120 },
+  { category: 'award', title: 'Golden Globe for Best Drama Film', description: 'Every winner of the Golden Globe for Best Motion Picture – Drama, most recent first.', winners: GOLDEN_GLOBE_DRAMA, limit: 120 },
+  { category: 'award', title: 'Golden Globe for Best Comedy or Musical Film', description: 'Every winner of the Golden Globe for Best Motion Picture – Musical or Comedy, most recent first.', winners: GOLDEN_GLOBE_COMEDY, limit: 120 },
+  { category: 'award', title: 'Emmy for Outstanding Drama Series', description: 'Every series that won the Primetime Emmy for Outstanding Drama Series, most recent first.', winners: EMMY_DRAMA, limit: 120 },
+  { category: 'award', title: 'Emmy for Outstanding Comedy Series', description: 'Every series that won the Primetime Emmy for Outstanding Comedy Series, most recent first.', winners: EMMY_COMEDY, limit: 120 },
+  { category: 'award', title: 'Emmy for Outstanding Limited Series', description: 'Every winner of the Primetime Emmy for Outstanding Limited or Anthology Series, TV films included, most recent first.', winners: EMMY_LIMITED, limit: 120 },
+  { category: 'award', title: 'Golden Globe for Best Drama Series', description: 'Every winner of the Golden Globe for Best Television Series – Drama since 1970, most recent first.', winners: GOLDEN_GLOBE_TV_DRAMA, limit: 120 },
+  { category: 'award', title: 'Golden Globe for Best Comedy Series', description: 'Every winner of the Golden Globe for Best Television Series – Musical or Comedy since 1970, most recent first.', winners: GOLDEN_GLOBE_TV_COMEDY, limit: 120 },
 
   // ---------- By genre ----------
   { category: 'genre', title: 'Best French romantic movies', ...best('movie', { with_genres: String(MOVIE.romance), with_origin_country: 'FR' }, 150) },

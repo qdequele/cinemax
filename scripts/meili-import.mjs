@@ -758,6 +758,30 @@ async function awardWinners(award, kind) {
   return items.sort((a, b) => b.wonIn - a.wonIn).map(({ wonIn, ...x }) => x);
 }
 
+/** "2008", "2008 and 2010", "2008, 2009 and 2011". */
+const yearsLabel = (years) => (years.length > 1 ? `${years.slice(0, -1).join(', ')} and ${years.at(-1)}` : String(years[0]));
+
+/**
+ * Winners listed by hand as [year, 'kind:id'] (scripts/award-winners.mjs): one entry per title, with every year it
+ * won, most recent win first.
+ */
+async function listedWinners(winners) {
+  const years = new Map();
+  for (const [year, ref] of winners) years.set(ref, [...(years.get(ref) ?? []), year]);
+  const items = [];
+  for (const [ref, won] of years) {
+    const [kind, id] = ref.split(':');
+    const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE }).catch(() => null);
+    if (!d) {
+      console.warn(`  ${ref} is not on TMDB any more`);
+      continue;
+    }
+    const sorted = [...won].sort((a, b) => a - b);
+    items.push({ ...entry(kind, d, `Won in ${yearsLabel(sorted)}`), picked: true, lastWin: sorted.at(-1) });
+  }
+  return items.sort((a, b) => b.lastWin - a.lastWin).map(({ lastWin, ...x }) => x);
+}
+
 /** Every entry a collection's sources give, before filtering. */
 async function collectionItems(c) {
   const limit = c.limit ?? 40;
@@ -788,6 +812,7 @@ async function collectionItems(c) {
     else console.warn(`  ${c.title}: ${imdbId} is not on TMDB`);
   }
   if (c.award) items.push(...(await awardWinners(c.award, c.kind ?? 'movie')));
+  if (c.winners) items.push(...(await listedWinners(c.winners)));
   for (const ref of c.titles ?? []) {
     const [kind, id] = ref.split(':');
     const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE }).catch(() => null);

@@ -129,11 +129,13 @@ Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `awar
 | `tmdbList: id` | a public list made on themoviedb.org, in its order | a magazine's ranking, built there |
 | `imdb: ['tt…']`, `titles: ['tv:1399']` | titles picked by hand | the NYT's 100 best TV shows (`titles`) |
 | `award: 'Q…'` | an award's winners, most recent first, from Wikidata | the Oscar for Best Picture (`Q102427`) |
+| `winners: [[year, 'tv:id']]` | an award's winners listed by hand, in `scripts/award-winners.mjs` | the Emmys, the César, the BAFTA, the Golden Globes |
 
 - **Rankings from the press** (a newspaper's 100 best series, say) aren't in TMDB's data: make the list on
   themoviedb.org (or find one someone made) and add it with `tmdbList`, or list its IMDb ids with `imdb`.
-- **Award lists come from Wikidata**, which links each winner to TMDB. Its coverage varies: check that it lists
-  every winner before adding an award (the César, the BAFTA, the Golden Globes and the Emmys are still patchy).
+- **Award lists come from Wikidata** where it lists every winner (the Oscars, Cannes, Venice, Berlin) and update on
+  their own. The César, BAFTA, Golden Globe and Emmy winners are listed by hand in `scripts/award-winners.mjs`:
+  add each new ceremony's winner there.
 - **Every listed title can be opened**: the script adds the ones the popular import left out to `titles`.
 - Titles with fewer than 20 TMDB votes (80 for directors, to keep student shorts and music videos out) are left out
   unless they come out within two years or were picked by hand.
