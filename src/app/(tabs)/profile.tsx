@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { TitleRow } from '@/components/title-row';
 import { Icon, ScreenTitle, T, useTabInsets, type IconName } from '@/components/ui';
@@ -7,7 +7,7 @@ import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
 import { badgeLabel, completedLists } from '@/lib/collections';
 import { splitMinutes } from '@/lib/format';
 import { useFavorites, useLibraryStatus, useListMembership, useStats } from '@/lib/queries';
-import { useFriendships, useInbox, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
+import { useFriendships, useInbox, useMyProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
 
 export default function ProfileScreen() {
@@ -47,11 +47,6 @@ export default function ProfileScreen() {
       <Favorites />
 
       <AccountSection />
-
-      <View style={styles.list}>
-        <Row icon="grid" label="Mark what you’ve already seen" onPress={() => router.push('/bulk-seen')} />
-        <Row icon="key" label="Settings" onPress={() => router.push('/settings')} />
-      </View>
 
       <T variant="caption" color={Colors.textMuted} style={styles.credit}>
         Show and movie data from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
@@ -126,8 +121,6 @@ function AccountSection() {
   const { data: profile } = useMyProfile();
   const { data: friendships } = useFriendships();
   const { data: inbox } = useInbox();
-  const update = useUpdateProfile();
-  const signOut = useSignOut();
 
   if (!supabaseConfigured || loading) return null;
 
@@ -146,30 +139,7 @@ function AccountSection() {
       )}
       <Row icon="people" label="Friends" badge={requests} onPress={() => router.push('/friends')} />
       <Row icon="inbox" label="Recommendations" badge={unread} onPress={() => router.push('/inbox')} />
-      <Row icon="lock" label="Password" detail="Sign in without a code" onPress={() => router.push('/password')} />
-      <View style={styles.rowItem}>
-        <Icon name="globe" size={18} color={Colors.textSecondary} />
-        <View style={{ flex: 1 }}>
-          <T>Public watchlist</T>
-          <T variant="caption">Show your watchlist on your profile</T>
-        </View>
-        <Switch
-          value={!!profile?.watchlist_public}
-          disabled={!profile || update.isPending}
-          onValueChange={(v) => update.mutate({ watchlist_public: v })}
-          trackColor={{ true: Colors.accent }}
-        />
-      </View>
-      <Row
-        icon="signOut"
-        label="Sign out"
-        onPress={() =>
-          Alert.alert('Sign out?', 'Your shows and movies stay on this phone.', [
-            { text: 'Cancel', style: 'cancel' },
-            { text: 'Sign out', style: 'destructive', onPress: () => signOut.mutate() },
-          ])
-        }
-      />
+      <Row icon="key" label="Settings" onPress={() => router.push('/settings')} />
     </View>
   );
 }
