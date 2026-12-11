@@ -2,9 +2,11 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { Alert, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { CardRow } from '@/components/card-row';
 import { TitleRow } from '@/components/title-row';
 import { Button, EmptyState, ErrorState, Loading, T, Viewfinder } from '@/components/ui';
 import { Colors, Fonts, Spacing } from '@/constants/theme';
+import type { Card } from '@/lib/badges';
 import { useFriendAction, useFriendships, usePublicProfile } from '@/lib/social';
 import { useSession } from '@/lib/supabase';
 
@@ -22,7 +24,8 @@ export default function PublicProfileScreen() {
   const isMe = session?.user.id === profile.id;
   const shows = data.favorites.filter((t) => t.kind === 'tv');
   const movies = data.favorites.filter((t) => t.kind === 'movie');
-  const nothing = data.favorites.length + data.watching.length + data.recent.length + data.watchlist.length === 0;
+  const cards: Card[] = (data.badges ?? []).map((b) => ({ ...b.card, earnedAt: Date.parse(b.earned_at), value: 1, target: 1 }));
+  const nothing = cards.length + data.favorites.length + data.watching.length + data.recent.length + data.watchlist.length === 0;
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xxl, gap: Spacing.xl }}>
@@ -58,6 +61,7 @@ export default function PublicProfileScreen() {
         ) : null}
       </View>
 
+      <CardRow cards={cards} user={isMe ? undefined : profile.username ?? undefined} />
       <TitleRow title="Favourite shows" items={shows} ranked />
       <TitleRow title="Favourite movies" items={movies} ranked />
       <TitleRow title="Watching now" items={data.watching} />

@@ -7,6 +7,7 @@ import { DetailHeader } from '@/components/detail-header';
 import { RatingRow, WatchDetailsForm, WatchPrompt, askAboutWatch } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
 import { Button, ErrorState, Loading, T } from '@/components/ui';
+import { WhereToWatch } from '@/components/where-to-watch';
 import { Colors, Spacing } from '@/constants/theme';
 import { formatDate, runtime, todayISO, year } from '@/lib/format';
 import { useLocalMovie, useMovieDetails, useRemoveMovie, useSaveMovie } from '@/lib/queries';
@@ -95,6 +96,7 @@ export default function MovieScreen() {
           {movie.overview ? <T color={Colors.textSecondary}>{movie.overview}</T> : null}
           {watched && saved ? <WatchDetailsForm kind="movie" id={id} details={saved} cast={full?.cast ?? []} /> : null}
         </DetailHeader>
+        <WhereToWatch kind="movie" id={id} />
         <InLists kind="movie" id={id} />
       </ScrollView>
       <WatchPrompt bottom={insets.bottom + Spacing.lg} />
