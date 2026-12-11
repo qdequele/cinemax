@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
  * Fills Meilisearch with everything the app shows, so the app never calls TMDB itself:
- * the `titles` index (each title's details, and for shows every season and episode) and the
- * `lists` index (trending, popular and upcoming). Four modes:
+ * the `titles` index (each title's details, and for shows every season and episode), the
+ * `lists` index (trending, popular and upcoming) and the `collections` index (the curated lists of
+ * scripts/collections.mjs: directors, actors, franchises, genres). Four modes:
  *
  *   node --env-file=.env scripts/meili-import.mjs [--pages 100]   popular titles only (fast, the default)
  *   node --env-file=.env scripts/meili-import.mjs --all           the whole TMDB catalogue (hours; resumable)
  *   node --env-file=.env scripts/meili-import.mjs --changes [days] titles TMDB changed since the last run
- *   node --env-file=.env scripts/meili-import.mjs --lists          only the Discover lists (a few seconds)
+ *   node --env-file=.env scripts/meili-import.mjs --lists          only the Discover and curated lists (under a minute)
  *
- * Every mode except --dry-run also refreshes the lists.
+ * Every mode also refreshes both kinds of list (with --dry-run, the curated lists go to .cache/tmdb/collections.jsonl).
  *
  * Needs: MEILI_HOST, MEILI_ADMIN_KEY, TMDB_API_KEY (v3 key or v4 read token).
  * With Meilisearch Lab, MEILI_HOST can be https://api.lab.meilisearch.com/instances/<id>/proxy and
@@ -37,6 +38,8 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createGunzip } from 'node:zlib';
 
+import { COLLECTIONS } from './collections.mjs';
+
 const env = process.env;
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -56,8 +59,10 @@ const PAGES = Math.min(500, Number(option('--pages') ?? 100));
 const LIMIT = Number(option('--limit') ?? 0);
 const RATE = Number(option('--rate') ?? 40);
 const CONCURRENCY = 24; // requests in flight; the rate limit above is what paces them
-const BATCH = 2000; // titles fetched, sent to Meilisearch and checkpointed together
-const MAX_REQUEST_BYTES = 20_000_000; // per request to Meilisearch
+// Titles fetched, sent to Meilisearch and checkpointed together. Large on purpose: every Meilisearch batch has a
+// fixed cost of minutes on a big index, so fewer, fuller batches index many more titles a second.
+const BATCH = 5000; // more would hold too many episodes in memory: 2,000 popular shows already weigh hundreds of MB
+const MAX_REQUEST_BYTES = 50_000_000; // per request to Meilisearch, well under its 100 MB payload limit
 const INDEX = 'titles';
 const LISTS_INDEX = 'lists';
 const GATEWAY_URL = (env.GATEWAY_URL ?? 'https://ai-gateway.meilisearch.com/v1').replace(/\/$/, '');
@@ -331,14 +336,22 @@ async function waitForTask(taskUid) {
   }
 }
 
+// Only what the app asks of the index, since every extra structure is rebuilt on every batch. Indexing
+// 1.2M titles was spending over half its time on word proximity (word-pair distances across overviews),
+// so proximity is off: titles are short, and "words, typo, attribute" already ranks them well.
+// The app and the importers filter on these fields only, and only with =, != and IN.
+const EQUALITY_ONLY = { facetSearch: false, filter: { equality: true, comparison: false } };
+
 function settings() {
   const s = {
     searchableAttributes: ['name', 'name_en', 'original_name', 'overview'],
     displayedAttributes: ['*'],
-    filterableAttributes: ['kind', 'genres', 'year', 'tmdb_id', 'tvdb_id', 'imdb_id'],
-    sortableAttributes: ['popularity', 'year', 'vote_average'],
+    filterableAttributes: [{ attributePatterns: ['kind', 'tmdb_id', 'tvdb_id', 'imdb_id'], features: EQUALITY_ONLY }],
+    sortableAttributes: ['popularity'],
+    facetSearch: false,
+    proximityPrecision: 'byAttribute',
     // Text relevance first, then the most popular title wins ties ("Lost" the show over obscure "Lost" films).
-    rankingRules: ['words', 'typo', 'proximity', 'attribute', 'sort', 'exactness', 'popularity:desc'],
+    rankingRules: ['words', 'typo', 'attribute', 'sort', 'exactness', 'popularity:desc'],
   };
   // Similar titles need an embedder. Easiest: add it in the Meilisearch Lab console (Settings → Embedders),
   // which embeds through your team's Gateway with a key the Lab keeps. Or set GATEWAY_KEY to have this
@@ -365,8 +378,52 @@ async function prepareIndex() {
   await meili('POST', '/indexes', { uid: INDEX, primaryKey: 'id' }).catch((e) => {
     if (!String(e.message).includes('index_already_exists')) throw e;
   });
-  console.log('Updating index settings…');
-  await waitForTask((await meili('PATCH', `/indexes/${INDEX}/settings`, settings())).taskUid);
+  // A settings task costs minutes on a large index even when nothing changes, and it holds up every
+  // document batch behind it: send only the settings that differ from the live ones.
+  const changed = changedSettings(settings(), await meili('GET', `/indexes/${INDEX}/settings`));
+  if (!Object.keys(changed).length) return;
+  console.log(`Updating index settings (${Object.keys(changed).join(', ')}); Meilisearch may re-index every title…`);
+  await waitForTask((await meili('PATCH', `/indexes/${INDEX}/settings`, changed)).taskUid);
+}
+
+/** Order-insensitive JSON, for comparing settings Meilisearch may return reordered. */
+function canonical(value) {
+  if (Array.isArray(value))
+    return value
+      .map(canonical)
+      .map((v) => JSON.stringify(v))
+      .sort();
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.keys(value)
+        .sort()
+        .map((k) => [k, canonical(value[k])]),
+    );
+  }
+  return value;
+}
+
+const ORDERED = new Set(['rankingRules', 'searchableAttributes']);
+
+/** The keys of `wanted` whose value differs from `current`. Ranking rules and searchable attributes keep their order (it ranks results); embedders' API keys,
+ * which Meilisearch never returns, are left out of the comparison. */
+function changedSettings(wanted, current) {
+  const changed = {};
+  for (const [key, value] of Object.entries(wanted)) {
+    let a = value;
+    let b = current?.[key];
+    if (key === 'embedders') {
+      const strip = (e) => Object.fromEntries(Object.entries(e ?? {}).map(([n, v]) => [n, { ...v, apiKey: undefined }]));
+      a = strip(a);
+      b = Object.fromEntries(Object.keys(a).map((n) => [n, Object.fromEntries(Object.keys(a[n]).map((k) => [k, b?.[n]?.[k]]))]));
+      b = strip(b);
+    }
+    const same = ORDERED.has(key)
+      ? JSON.stringify(a) === JSON.stringify(b)
+      : JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+    if (!same) changed[key] = value;
+  }
+  return changed;
 }
 
 /** Where documents go: Meilisearch, or a local file with --dry-run. Returns the last task to wait for. */
@@ -386,7 +443,7 @@ async function upsert(docs) {
   let bytes = 0;
   for (const d of docs) {
     const size = JSON.stringify(d).length;
-    if (chunk.length && (bytes + size > MAX_REQUEST_BYTES || chunk.length >= 5000)) {
+    if (chunk.length && bytes + size > MAX_REQUEST_BYTES) {
       lastTask = await meili('POST', `/indexes/${INDEX}/documents`, chunk);
       chunk = [];
       bytes = 0;
@@ -558,6 +615,284 @@ async function refreshLists() {
   console.log(`Lists updated: ${docs.map((d) => `${d.id} (${d.items.length})`).join(', ')}.`);
 }
 
+// ---------- Collections (curated lists: scripts/collections.mjs) ----------
+
+const COLLECTIONS_INDEX = 'collections';
+const COLLECTIONS_DRY_RUN_FILE = new URL('collections.jsonl', CACHE);
+const TODAY = isoDate(new Date());
+const IN_TWO_YEARS = isoDate(new Date(Date.now() + 730 * DAY));
+
+const slug = (s) =>
+  s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/** A list entry: enough to draw a poster row and open the title. `votes` is only used here, to filter. */
+function entry(kind, r, note = null) {
+  const date = (kind === 'tv' ? r.first_air_date : r.release_date) || null;
+  return {
+    kind,
+    tmdb_id: r.id,
+    name: kind === 'tv' ? r.name : r.title,
+    year: date ? Number(date.slice(0, 4)) : null,
+    date,
+    poster_path: r.poster_path ?? null,
+    note,
+    votes: r.vote_count ?? 0,
+    adult: !!r.adult,
+    genre_ids: r.genre_ids ?? [],
+  };
+}
+
+/** Up to `max` pages of a paged TMDB endpoint, as list entries. */
+async function pages(kind, path, params, max) {
+  const out = [];
+  for (let page = 1; page <= max; page++) {
+    const r = await tmdb(path, { language: LANGUAGE, include_adult: 'false', ...params, page });
+    out.push(...r.results.map((x) => entry(x.media_type ?? kind, x)));
+    if (page >= r.total_pages) break;
+  }
+  return out;
+}
+
+const TALK_GENRES = [10763, 10764, 10767]; // news, reality, talk: appearances as oneself
+const SELF = /^(self|himself|herself|themselves|narrator)\b/i;
+
+async function findPerson(c) {
+  if (c.personId) return tmdb(`/person/${c.personId}`, { language: 'en-US' });
+  const r = await tmdb('/search/person', { query: c.person, language: 'en-US', include_adult: 'false' });
+  const department = c.category === 'director' ? 'Directing' : 'Acting';
+  const person = r.results.find((p) => p.known_for_department === department) ?? r.results[0];
+  if (!person) throw new Error(`No TMDB person called "${c.person}"`);
+  return person;
+}
+
+/** A director's films (and series they created or directed much of), or an actor's best known roles. */
+async function personItems(c, person) {
+  const credits = await tmdb(`/person/${person.id}/combined_credits`, { language: LANGUAGE });
+  if (c.category === 'director') {
+    const crew = credits.crew.filter(
+      (x) =>
+        (x.media_type === 'movie' && x.job === 'Director') ||
+        (x.media_type === 'tv' && (x.job === 'Creator' || (x.job === 'Director' && (x.episode_count ?? 0) >= 3))),
+    );
+    return crew.map((x) => entry(x.media_type, x));
+  }
+  const cast = credits.cast.filter(
+    (x) =>
+      !SELF.test(x.character ?? '') &&
+      !(x.genre_ids ?? []).some((g) => TALK_GENRES.includes(g)) &&
+      // Leading roles only: cameos and voice bits are billed far down.
+      (x.order ?? 0) <= 8 &&
+      (x.media_type === 'movie' || (x.episode_count ?? 0) >= 4),
+  );
+  // Best known first: the roles most people have voted on.
+  return cast.map((x) => entry(x.media_type, x, x.character ? `as ${x.character}` : null)).sort((a, b) => b.votes - a.votes);
+}
+
+/** Every entry a collection's sources give, before filtering. */
+async function collectionItems(c) {
+  const limit = c.limit ?? 40;
+  const items = [];
+  for (const id of c.collections ?? []) {
+    const r = await tmdb(`/collection/${id}`, { language: LANGUAGE });
+    items.push(...r.parts.map((x) => entry(x.media_type ?? 'movie', x)));
+  }
+  if (c.keyword) {
+    for (const kind of ['movie', 'tv']) {
+      items.push(
+        ...(await pages(kind, `/discover/${kind}`, { with_keywords: String(c.keyword), sort_by: 'popularity.desc' }, 5)),
+      );
+    }
+  }
+  if (c.discover)
+    items.push(...(await pages(c.kind, `/discover/${c.kind}`, c.discover, Math.min(5, Math.ceil((limit * 1.5) / 20)))));
+  if (c.path)
+    items.push(...(await pages(c.path.includes('/tv/') ? 'tv' : 'movie', c.path, {}, Math.min(10, Math.ceil(limit / 20)))));
+  if (c.tmdbList) {
+    const r = await tmdb(`/list/${c.tmdbList}`, { language: LANGUAGE });
+    items.push(...r.items.map((x) => entry(x.media_type, x)));
+  }
+  for (const imdbId of c.imdb ?? []) {
+    const r = await tmdb(`/find/${imdbId}`, { external_source: 'imdb_id', language: LANGUAGE });
+    const hit = r.movie_results[0] ? entry('movie', r.movie_results[0]) : r.tv_results[0] ? entry('tv', r.tv_results[0]) : null;
+    if (hit) items.push({ ...hit, picked: true });
+    else console.warn(`  ${c.title}: ${imdbId} is not on TMDB`);
+  }
+  for (const ref of c.titles ?? []) {
+    const [kind, id] = ref.split(':');
+    const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE }).catch(() => null);
+    if (d) items.push({ ...entry(kind, d), picked: true });
+  }
+  return items;
+}
+
+/**
+ * Leaves out adult titles, duplicates and titles too obscure to have votes (unless picked by hand, or coming out
+ * within two years), then orders and trims the list.
+ */
+function finishItems(items, { minVotes = 20, sort, limit = 40 } = {}) {
+  const seen = new Set();
+  const kept = items.filter((x) => {
+    const key = `${x.kind}-${x.tmdb_id}`;
+    if (x.adult || seen.has(key)) return false;
+    seen.add(key);
+    const upcoming = !!x.date && x.date > TODAY && x.date <= IN_TWO_YEARS && !!x.poster_path;
+    return x.picked || x.votes >= minVotes || upcoming;
+  });
+  if (sort === 'date') kept.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
+  return kept.slice(0, limit).map(({ votes, adult, genre_ids, picked, ...x }) => x);
+}
+
+async function buildCollection(c, order) {
+  let title = c.title;
+  let image_path = null;
+  let description = c.description ?? null;
+  let items;
+  let person_id = null;
+  if (c.person) {
+    const person = await findPerson(c);
+    title = c.title ?? person.name;
+    image_path = person.profile_path ?? null;
+    person_id = person.id;
+    const director = c.category === 'director';
+    description ??= director
+      ? `Every film ${person.name} directed, in release order.`
+      : `${person.name}’s best known films and series.`;
+    // A higher vote floor for directors keeps student shorts and music videos out of the filmography.
+    items = finishItems(await personItems(c, person), {
+      minVotes: c.minVotes ?? (director ? 80 : 20),
+      sort: director ? 'date' : c.sort,
+      limit: c.limit ?? (director ? 60 : 40),
+    });
+  } else {
+    items = finishItems(await collectionItems(c), c);
+  }
+  return {
+    id: slug(`${c.category}-${title}`),
+    category: c.category,
+    title,
+    description,
+    image_path,
+    person_id,
+    source: c.source ?? { name: 'TMDB', url: person_id ? `https://www.themoviedb.org/person/${person_id}` : null },
+    ranked: !!c.ranked,
+    order,
+    items,
+  };
+}
+
+/** Which of these titles the `titles` index already has with their details (`status` is set). */
+async function inCatalogue(kind, ids) {
+  const found = new Set();
+  for (let i = 0; i < ids.length; i += 500) {
+    const slice = ids.slice(i, i + 500);
+    const r = await meili('POST', `/indexes/${INDEX}/search`, {
+      q: '',
+      filter: `kind = ${kind} AND tmdb_id IN [${slice.join(', ')}]`,
+      limit: slice.length,
+      attributesToRetrieve: ['tmdb_id', 'status'],
+    });
+    for (const h of r.hits) if ('status' in h) found.add(h.tmdb_id);
+  }
+  return found;
+}
+
+/**
+ * The app opens a title from the `titles` index, so every listed title must be there: imports the ones the
+ * popular modes left out. Returns the titles that don't qualify (see fromDetails), to drop from the lists.
+ */
+async function addMissingTitles(collections) {
+  const dropped = new Set();
+  for (const kind of ['tv', 'movie']) {
+    const ids = [...new Set(collections.flatMap((c) => c.items.filter((x) => x.kind === kind).map((x) => x.tmdb_id)))];
+    const have = await inCatalogue(kind, ids);
+    const missing = ids.filter((id) => !have.has(id));
+    if (!missing.length) continue;
+    const docs = [];
+    await pool(missing, CONCURRENCY, async (id) => {
+      const doc = fromDetails(kind, await details(kind, id));
+      if (doc) docs.push(doc);
+      else dropped.add(`${kind}-${id}`);
+    });
+    await upsert(docs);
+    console.log(`  ${kind}: ${docs.length} listed titles added to "${INDEX}"${dropped.size ? `, ${dropped.size} left out` : ''}`);
+  }
+  if (lastTask) await waitForTask(lastTask.taskUid);
+  return dropped;
+}
+
+/** Rebuilds every collection from TMDB, makes sure their titles can be opened, and replaces the index's content. */
+async function refreshCollections() {
+  console.log(`Building ${COLLECTIONS.length} collections…`);
+  const built = await pool(
+    COLLECTIONS.map((c, i) => [c, i]),
+    6,
+    async ([c, i]) => {
+      try {
+        return await buildCollection(c, i);
+      } catch (e) {
+        console.warn(`  Skipped "${c.title ?? c.person}": ${e.message}`);
+        return null;
+      }
+    },
+  );
+  let collections = built.filter(Boolean);
+  const dropped = DRY_RUN ? new Set() : await addMissingTitles(collections);
+  const updated_at = new Date().toISOString();
+  collections = collections
+    .map((c) => {
+      const items = c.items.filter((x) => !dropped.has(`${x.kind}-${x.tmdb_id}`));
+      return {
+        ...c,
+        items,
+        count: items.length,
+        movies: items.filter((x) => x.kind === 'movie').length,
+        shows: items.filter((x) => x.kind === 'tv').length,
+        preview: items
+          .filter((x) => x.poster_path)
+          .slice(0, 4)
+          .map((x) => x.poster_path),
+        // Lets a title's page find the lists it is in.
+        title_ids: items.map((x) => `${x.kind}-${x.tmdb_id}`),
+        updated_at,
+      };
+    })
+    .filter((c) => c.count > 0);
+  for (const c of collections) {
+    if (c.count < 3) console.warn(`  "${c.title}" has only ${c.count} title(s): check its source in scripts/collections.mjs`);
+  }
+
+  if (DRY_RUN) {
+    writeFileSync(COLLECTIONS_DRY_RUN_FILE, collections.map((c) => JSON.stringify(c)).join('\n') + '\n');
+    console.log(`Dry run: ${collections.length} collections written to ${COLLECTIONS_DRY_RUN_FILE.pathname}`);
+    return;
+  }
+  await meili('POST', '/indexes', { uid: COLLECTIONS_INDEX, primaryKey: 'id' }).catch((e) => {
+    if (!String(e.message).includes('index_already_exists')) throw e;
+  });
+  await waitForTask(
+    (
+      await meili('PATCH', `/indexes/${COLLECTIONS_INDEX}/settings`, {
+        searchableAttributes: ['title', 'description'],
+        filterableAttributes: ['id', 'category', 'title_ids'],
+        sortableAttributes: ['order'],
+      })
+    ).taskUid,
+  );
+  await waitForTask((await meili('PUT', `/indexes/${COLLECTIONS_INDEX}/documents`, collections)).taskUid);
+  // Lists removed from scripts/collections.mjs leave the index too.
+  const current = new Set(collections.map((c) => c.id));
+  const existing = await meili('GET', `/indexes/${COLLECTIONS_INDEX}/documents?fields=id&limit=10000`);
+  const stale = existing.results.map((d) => d.id).filter((id) => !current.has(id));
+  if (stale.length)
+    await waitForTask((await meili('POST', `/indexes/${COLLECTIONS_INDEX}/documents/delete-batch`, stale)).taskUid);
+  console.log(`Collections updated: ${collections.length}${stale.length ? `, ${stale.length} removed` : ''}.`);
+}
+
 // ---------- Main ----------
 
 if (DRY_RUN) {
@@ -566,10 +901,12 @@ if (DRY_RUN) {
 }
 if (MODE === 'lists') {
   await refreshLists();
+  await refreshCollections();
 } else {
   if (MODE === 'all') await importAll();
   else if (MODE === 'changes') await importChanges();
   else await importPopular();
   await finish();
   await refreshLists();
+  await refreshCollections();
 }

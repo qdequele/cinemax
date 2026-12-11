@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InLists } from '@/components/collection-card';
 import { DetailHeader } from '@/components/detail-header';
 import { EpisodeReactions, RatingRow, ReactionPrompt, askReaction, reactionOf } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
@@ -108,6 +109,7 @@ export default function ShowScreen() {
               ))}
           </View>
         ) : null}
+        <InLists kind="tv" id={id} />
       </ScrollView>
       <ReactionPrompt bottom={insets.bottom + Spacing.lg} />
     </View>

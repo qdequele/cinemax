@@ -1,5 +1,6 @@
 # Keeps the Meilisearch catalogue in step with TMDB (scripts/meili-import.mjs):
-#   - every 6 hours, rewrites the Discover lists (trending, popular, upcoming): --lists
+#   - every 6 hours, rewrites the Discover lists (trending, popular, upcoming) and the curated lists
+#     (scripts/collections.mjs): --lists
 #   - once a day, updates the titles TMDB changed, with their seasons and episodes, and removes the
 #     ones it deleted: --changes (this also rewrites the lists)
 # Needs three repository secrets: MEILI_HOST, MEILI_ADMIN_KEY and TMDB_API_KEY.

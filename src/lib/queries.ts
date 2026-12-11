@@ -9,7 +9,19 @@ import { Platform } from 'react-native';
 
 import * as store from './db';
 import { onSyncChange, scheduleSync } from './cloud';
-import { browseTitles, getLists, getMovie, getShow, meiliConfigured, searchTitles, type Lists } from './meili';
+import {
+  browseTitles,
+  collectionsWith,
+  getCollection,
+  getCollections,
+  getLists,
+  getMovie,
+  getShow,
+  meiliConfigured,
+  searchCollections,
+  searchTitles,
+  type Lists,
+} from './meili';
 import { todayISO } from './format';
 import { showStatus, type TitleStatus } from './progress';
 import { offerEpisodeReminders, scheduleReminderRefresh } from './notifications';
@@ -71,6 +83,28 @@ export const useTrendingTv = () => useList('trending-tv');
 export const useTrendingMovies = () => useList('trending-movie');
 export const usePopularTv = () => useList('popular-tv');
 export const useUpcomingMovies = () => useList('upcoming-movie');
+
+// Lists are rebuilt a few times a day: no need to ask again within the hour.
+const lists = { staleTime: 60 * 60_000 } as const;
+export const useCollections = () =>
+  useQuery({ queryKey: ['catalog', 'collections'], queryFn: ({ signal }) => getCollections(signal), enabled: meiliConfigured, ...lists });
+export const useCollection = (id: string) =>
+  useQuery({ queryKey: ['catalog', 'collection', id], queryFn: ({ signal }) => getCollection(id, signal), ...lists });
+export const useCollectionsWith = (kind: 'tv' | 'movie', tmdbId: number) =>
+  useQuery({
+    queryKey: ['catalog', 'collections-with', kind, tmdbId],
+    queryFn: ({ signal }) => collectionsWith(kind, tmdbId, signal),
+    enabled: meiliConfigured,
+    ...lists,
+  });
+export const useSearchCollections = (query: string) =>
+  useQuery({
+    queryKey: ['search-collections', query],
+    queryFn: ({ signal }) => searchCollections(query, signal),
+    staleTime: Infinity,
+    enabled: query.trim().length > 2,
+    placeholderData: keepPreviousData,
+  });
 
 export const useSearch = (query: string) =>
   useQuery({

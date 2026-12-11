@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { Alert, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { InLists } from '@/components/collection-card';
 import { DetailHeader } from '@/components/detail-header';
 import { RatingRow } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
@@ -86,6 +87,7 @@ export default function MovieScreen() {
         ) : null}
         {movie.overview ? <T color={Colors.textSecondary}>{movie.overview}</T> : null}
       </DetailHeader>
+      <InLists kind="movie" id={id} />
     </ScrollView>
   );
 }

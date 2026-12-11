@@ -2,11 +2,21 @@ import { Link, router } from 'expo-router';
 import { useDeferredValue, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { CollectionCard, CollectionRow } from '@/components/collection-card';
 import { openTitleActions } from '@/components/title-actions';
 import { ErrorState, Icon, Loading, Poster, ScreenTitle, T, useTabInsets } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
+import { byCategory } from '@/lib/collections';
 import { year } from '@/lib/format';
-import { usePopularTv, useSearch, useTrendingMovies, useTrendingTv, useUpcomingMovies } from '@/lib/queries';
+import {
+  useCollections,
+  usePopularTv,
+  useSearch,
+  useSearchCollections,
+  useTrendingMovies,
+  useTrendingTv,
+  useUpcomingMovies,
+} from '@/lib/queries';
 import type { MovieSummary, TvSummary } from '@/lib/tmdb';
 
 export default function DiscoverScreen() {
@@ -52,6 +62,7 @@ export default function DiscoverScreen() {
 
 function SearchResults({ query, bottom }: { query: string; bottom: number }) {
   const { data, isLoading, isPlaceholderData, error } = useSearch(query);
+  const lists = useSearchCollections(query);
   if (error && !data) return <ErrorState error={error} />;
   if (isLoading && !data) return <Loading />;
   return (
@@ -62,6 +73,21 @@ function SearchResults({ query, bottom }: { query: string; bottom: number }) {
       keyboardShouldPersistTaps="handled"
       keyExtractor={(r) => `${r.media_type}-${r.id}`}
       contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: bottom }}
+      ListHeaderComponent={
+        lists.data?.length ? (
+          // "nolan" or "marvel" finds the list too, above the titles.
+          <FlatList
+            horizontal
+            data={lists.data}
+            keyExtractor={(l) => l.id}
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={{ marginHorizontal: -Spacing.lg, marginBottom: Spacing.md }}
+            contentContainerStyle={{ paddingHorizontal: Spacing.lg, gap: Spacing.lg }}
+            renderItem={({ item }) => <CollectionCard list={item} />}
+          />
+        ) : undefined
+      }
       ListEmptyComponent={isPlaceholderData ? undefined : <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xl }}>No results for “{query}”</T>}
       renderItem={({ item }) => {
         const isTv = item.media_type === 'tv';
@@ -103,14 +129,20 @@ function Browse({ bottom }: { bottom: number }) {
   const popularTv = usePopularTv();
   const trendingMovies = useTrendingMovies();
   const upcomingMovies = useUpcomingMovies();
+  const collections = useCollections();
 
   if (trendingTv.error) return <ErrorState error={trendingTv.error} />;
+  const rows = collections.data ? byCategory(collections.data) : [];
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: bottom, gap: Spacing.xl }} keyboardDismissMode="on-drag">
       <Carousel title="Trending shows" kind="tv" items={trendingTv.data} />
       <Carousel title="Popular shows" kind="tv" items={popularTv.data} />
       <Carousel title="Trending movies" kind="movie" items={trendingMovies.data} />
+      {/* The lists sit between what's new and what's coming: a franchise row right under the trending ones. */}
+      {rows.map((row) => (
+        <CollectionRow key={row.key} title={row.title} lists={row.lists} />
+      ))}
       <Carousel title="Coming soon to theaters" kind="movie" items={upcomingMovies.data} />
     </ScrollView>
   );
