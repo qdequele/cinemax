@@ -7,6 +7,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 
+import type { CardFace } from './badges';
 import * as store from './db';
 import { getSetting, setSetting } from './db';
 import { hasPulled, syncHistory } from './history';
@@ -44,8 +45,13 @@ export type ProfileTitle = TitleRef & {
   last_activity_at: string;
 };
 
+/** A card on a profile: its face as the phone that earned it saved it (see badges.ts). */
+export type ProfileBadge = { badge_id: string; earned_at: string; card: CardFace };
+
 export type PublicProfile = {
   profile: Profile;
+  /** Missing until the user_badges migration is applied. */
+  badges?: ProfileBadge[];
   favorites: ProfileTitle[];
   watching: ProfileTitle[];
   recent: ProfileTitle[];
@@ -282,6 +288,7 @@ async function pushOnce() {
 
   check(await supabase.from('titles').upsert(titles, { onConflict: 'id' }));
   check(await supabase.from('user_titles').upsert(rows, { onConflict: 'user_id,title_id' }));
+  await pushBadges(userId);
 
   // Until this phone has downloaded the account's history, a title missing here may just not be restored yet.
   if (!hasPulled(userId)) return;
@@ -290,6 +297,44 @@ async function pushOnce() {
   const removed = remote.map((r) => r.title_id as string).filter((id) => !local.has(id));
   if (removed.length > 0) {
     check(await supabase.from('user_titles').delete().eq('user_id', userId).in('title_id', removed));
+  }
+}
+
+// ---------- Cards ----------
+
+/**
+ * Uploads earned cards for the public profile. Cards only ever get added. The first time on a phone with the
+ * account's history, it also takes back cards earned elsewhere (some, like ratings, can't be worked out again).
+ * A failure here (the table not there yet) never stops the rest of the sync.
+ */
+async function pushBadges(userId: string) {
+  try {
+    const key = `badges_pulled:${userId}`;
+    if (!getSetting(key) && hasPulled(userId)) {
+      const remote = check(
+        await supabase.from('user_badges').select('badge_id, earned_at, card').eq('user_id', userId)
+      ) as ProfileBadge[];
+      await store.saveEarnedBadges(
+        remote.map((b) => ({ id: b.badge_id, earned_at: Date.parse(b.earned_at), face: JSON.stringify(b.card), seen: true }))
+      );
+      setSetting(key, '1');
+      if (remote.length > 0) onChange();
+    }
+    const kept = await store.getEarnedBadges();
+    if (kept.length === 0) return;
+    check(
+      await supabase.from('user_badges').upsert(
+        kept.map((b) => ({
+          user_id: userId,
+          badge_id: b.id,
+          earned_at: new Date(b.earned_at).toISOString(),
+          card: JSON.parse(b.face),
+        })),
+        { onConflict: 'user_id,badge_id', ignoreDuplicates: true }
+      )
+    );
+  } catch (e) {
+    console.warn('Cards were not uploaded', e instanceof Error ? e.message : e);
   }
 }
 

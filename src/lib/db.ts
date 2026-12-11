@@ -99,6 +99,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE movies ADD COLUMN company TEXT;
   ALTER TABLE movies ADD COLUMN favorite_character TEXT;
   `,
+  // v5: collectible cards earned (see badges.ts). The card's face is kept with it, so an earned card stays
+  // the same even if what earned it changes later (a list edited, a watch unmarked).
+  `
+  CREATE TABLE IF NOT EXISTS badges (
+    id TEXT PRIMARY KEY NOT NULL,
+    earned_at INTEGER NOT NULL,
+    face TEXT NOT NULL,
+    seen INTEGER NOT NULL DEFAULT 0
+  );
+  `,
 ];
 
 function migrate() {
@@ -487,4 +497,51 @@ export function getFavorites() {
      SELECT 'movie' AS kind, id, title AS name, poster_path, release_date AS date, rating, favorited_at FROM movies WHERE favorited_at IS NOT NULL
      ORDER BY favorited_at, kind, id`
   );
+}
+
+// ---------- Collectible cards ----------
+
+/** What badges.ts computes cards from: every watch with its length, finished shows, and the number of ratings. */
+export async function getBadgeInput() {
+  const events = await db.getAllAsync<{ at: number; minutes: number; kind: 'tv' | 'movie' }>(
+    `SELECT w.watched_at AS at, COALESCE(e.runtime, s.episode_run_time, 0) AS minutes, 'tv' AS kind
+     FROM watched_episodes w
+     JOIN episodes e ON e.id = w.episode_id
+     JOIN shows s ON s.id = w.show_id
+     UNION ALL
+     SELECT watched_at AS at, COALESCE(runtime, 0) AS minutes, 'movie' AS kind FROM movies WHERE watched_at IS NOT NULL`
+  );
+  const shows = await getShowsWithProgress();
+  const finished = shows
+    .filter((s) => s.aired > 0 && s.watched >= s.aired && s.last_watched != null)
+    .map((s) => s.last_watched as number);
+  const rated = await db.getFirstAsync<{ count: number }>(
+    'SELECT (SELECT COUNT(*) FROM shows WHERE rating IS NOT NULL) + (SELECT COUNT(*) FROM movies WHERE rating IS NOT NULL) AS count'
+  );
+  return { events, finished, rated: rated?.count ?? 0 };
+}
+
+export type EarnedBadgeRow = { id: string; earned_at: number; face: string; seen: number };
+
+export function getEarnedBadges() {
+  return db.getAllAsync<EarnedBadgeRow>('SELECT * FROM badges ORDER BY earned_at');
+}
+
+/**
+ * Keeps newly earned cards. Cards already kept are left as they are. `seen` = no need to show it off.
+ * One statement, not a transaction: async transactions on this connection must not overlap (a show refresh
+ * may be running).
+ */
+export async function saveEarnedBadges(rows: { id: string; earned_at: number; face: string; seen: boolean }[]) {
+  if (rows.length === 0) return;
+  await db.runAsync(
+    `INSERT INTO badges (id, earned_at, face, seen) VALUES ${rows.map(() => '(?, ?, ?, ?)').join(', ')}
+     ON CONFLICT(id) DO NOTHING`,
+    ...rows.flatMap((r) => [r.id, r.earned_at, r.face, r.seen ? 1 : 0])
+  );
+}
+
+export function markBadgesSeen(ids: string[]) {
+  if (ids.length === 0) return Promise.resolve();
+  return db.runAsync(`UPDATE badges SET seen = 1 WHERE id IN (${ids.map(() => '?').join(',')})`, ...ids);
 }

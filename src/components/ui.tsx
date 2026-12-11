@@ -30,6 +30,7 @@ const ICONS = {
   plus: { ios: 'plus', android: 'add' },
   search: { ios: 'magnifyingglass', android: 'search' },
   close: { ios: 'xmark.circle.fill', android: 'cancel' },
+  x: { ios: 'xmark', android: 'close' },
   chevronDown: { ios: 'chevron.down', android: 'expand_more' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right' },
   calendar: { ios: 'calendar', android: 'calendar_month' },
@@ -115,10 +116,15 @@ export function closeModal() {
 }
 
 /** "Close" text button for the header of a modal screen. */
-export function HeaderClose({ title = 'Close', onPress = closeModal }: { title?: string; onPress?: () => void }) {
+/** Closes a modal: a plain X, like the back chevron. Pass a title only for a real action (such as "Sign out"). */
+export function HeaderClose({ title, onPress = closeModal }: { title?: string; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button">
-      <T style={{ color: Colors.accent, fontWeight: '600', fontSize: 17 }}>{title}</T>
+    <Pressable onPress={onPress} hitSlop={12} accessibilityRole="button" accessibilityLabel={title ?? 'Close'}>
+      {title ? (
+        <T style={{ color: Colors.accent, fontWeight: '600', fontSize: 17 }}>{title}</T>
+      ) : (
+        <Icon name="x" size={18} color={Colors.text} />
+      )}
     </Pressable>
   );
 }

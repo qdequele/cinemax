@@ -7,9 +7,11 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState, Appearance } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { TitleActionsSheet } from '@/components/title-actions';
 import { Colors, Fonts } from '@/constants/theme';
+import { useCardKeeper } from '@/lib/badge-store';
 import { syncNow } from '@/lib/cloud';
 import { scheduleReminderRefresh, useReminderLinks } from '@/lib/notifications';
 import { invalidateDb, queryClient } from '@/lib/queries';
@@ -85,6 +87,7 @@ function RootStack() {
     if (ready && fontsDone) SplashScreen.hideAsync();
   }, [ready, fontsDone]);
   useReminderLinks(ready && fontsDone && open); // a tapped episode reminder opens its show
+  useCardKeeper(ready && fontsDone && open); // keeps cards as they are earned, and shows off a new one
   if (!fontsDone) return null; // the splash screen is still up
 
   return (
@@ -111,6 +114,8 @@ function RootStack() {
         <Stack.Screen name="bulk-seen" options={{ title: 'Already seen' }} />
         <Stack.Screen name="list/[id]" options={{ title: '' }} />
         <Stack.Screen name="import" options={{ presentation: 'modal', title: 'Import history' }} />
+        <Stack.Screen name="cards" options={{ title: 'Cards' }} />
+        <Stack.Screen name="card/[id]" options={{ presentation: 'modal', title: '' }} />
         <Stack.Screen name="country" options={{ presentation: 'modal', title: 'Country' }} />
       </Stack.Protected>
       <Stack.Protected guard={!open}>
@@ -129,17 +134,22 @@ function useHistorySync() {
   }, [userId]);
 }
 
+/** Deep links (a shared card, a reminder) still open with the tabs underneath, so modals can be closed. */
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   useBackgroundRefresh();
   useHistorySync();
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={theme}>
-        <StatusBar style="light" />
-        <RootStack />
-        <TitleActionsSheet />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={theme}>
+          <StatusBar style="light" />
+          <RootStack />
+          <TitleActionsSheet />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

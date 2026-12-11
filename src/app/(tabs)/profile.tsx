@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { Alert, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 
+import { CardRow } from '@/components/card-row';
 import { TitleRow } from '@/components/title-row';
 import { Icon, ScreenTitle, T, useTabInsets, type IconName } from '@/components/ui';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
-import { badgeLabel, completedLists } from '@/lib/collections';
+import { useCards } from '@/lib/badge-store';
 import { splitMinutes } from '@/lib/format';
-import { useFavorites, useLibraryStatus, useListMembership, useStats } from '@/lib/queries';
+import { useFavorites, useStats } from '@/lib/queries';
 import { useFriendships, useInbox, useMyProfile, useSignOut, useUpdateProfile } from '@/lib/social';
 import { supabaseConfigured, useSession } from '@/lib/supabase';
 import { TMDB_NOTICE } from '@/lib/tmdb';
@@ -43,7 +44,7 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <Badges />
+      <Cards />
 
       <Favorites />
 
@@ -61,32 +62,20 @@ export default function ProfileScreen() {
   );
 }
 
-/** One badge per curated list you've seen all of: "Fan of Christopher Nolan". Tap one to open its list. */
-function Badges() {
-  const lists = useListMembership();
-  const library = useLibraryStatus();
-  if (!lists.data || !library.ready) return null;
-  const earned = completedLists(lists.data, library.status);
+/** The card collection: the rarest cards earned, or the closest ones to earn. */
+function Cards() {
+  const { ready, cards, streak } = useCards();
+  if (!ready && cards.length === 0) return null;
+  const earned = cards.filter((c) => c.earnedAt !== null).length;
+  const caption =
+    earned === 0
+      ? 'Watch, rate and finish lists to collect cards. The closest ones:'
+      : streak.current > 1
+        ? `On a ${streak.current}-day streak`
+        : undefined;
   return (
-    <View style={[styles.section, { marginTop: Spacing.xl, gap: Spacing.sm }]}>
-      <T variant="section">Badges</T>
-      {earned.length === 0 ? (
-        <T variant="caption">See every title of a list in Discover (a director, a franchise, a ranking) to earn its badge.</T>
-      ) : (
-        <View style={styles.badges}>
-          {earned.map((l) => (
-            <Pressable
-              key={l.id}
-              onPress={() => router.push(`/list/${l.id}`)}
-              accessibilityRole="button"
-              accessibilityLabel={`Badge: ${badgeLabel(l)}`}
-              style={({ pressed }) => [styles.earned, pressed && { opacity: 0.7 }]}>
-              <Icon name="badge" size={16} color={Colors.accent} />
-              <T style={{ fontWeight: '600' }}>{badgeLabel(l)}</T>
-            </Pressable>
-          ))}
-        </View>
-      )}
+    <View style={{ marginTop: Spacing.xl }}>
+      <CardRow cards={cards} total={cards.length} caption={caption} nudge />
     </View>
   );
 }
@@ -250,17 +239,6 @@ function Stat({ value, label }: { value: number; label: string }) {
 const styles = StyleSheet.create({
   section: { paddingHorizontal: Spacing.lg, gap: Spacing.md },
   row: { flexDirection: 'row', gap: Spacing.md },
-  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
-  earned: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.sm,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: Colors.accent,
-  },
   card: { borderWidth: StyleSheet.hairlineWidth, borderColor: Colors.border, borderRadius: Radius.sm, padding: Spacing.lg, gap: Spacing.xs },
   list: {
     marginHorizontal: Spacing.lg,

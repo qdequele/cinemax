@@ -25,6 +25,7 @@ export function usePublicProfile(username: string) {
   return useQuery({
     queryKey: ['cloud', 'profile', username.toLowerCase()],
     queryFn: () => cloud.getPublicProfile(username),
+    enabled: username.trim().length > 0,
   });
 }
 
