@@ -232,10 +232,9 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 4. Create an Expo access token (expo.dev → Account settings → Access tokens) and add it to the GitHub
    repository as the `EXPO_TOKEN` secret.
 
-For the `@qdequele/showframe` project (2026-12-11): steps 1, 3 and 4 are done, and the iOS build number was
-carried over from the old project (20, so the next build is 21). Step 2 is `npx eas-cli@latest credentials -p ios`
-once, to link the existing distribution certificate, a provisioning profile and the App Store Connect API key to
-the new project; until then the GitHub TestFlight build fails at signing.
+For the `@qdequele/showframe` project (2026-12-11): all four steps are done. The iOS build number was carried
+over from the old project (20, so the next build is 21), and `eas credentials -p ios` linked the existing
+distribution certificate, a new App Store provisioning profile and the existing App Store Connect API key.
 
 ## Code map
 
