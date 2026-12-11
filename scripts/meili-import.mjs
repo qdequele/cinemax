@@ -713,6 +713,75 @@ async function personItems(c, person) {
   return cast.map((x) => entry(x.media_type, x, x.character ? `as ${x.character}` : null)).sort((a, b) => b.votes - a.votes);
 }
 
+// Wikidata asks bots to send one query at a time and to say who they are.
+const WIKIDATA_HEADERS = { 'User-Agent': 'collections-importer/1.0 (node fetch)', Accept: 'application/sparql-results+json' };
+let wikidataQueue = Promise.resolve();
+
+/** Runs a SPARQL query on Wikidata, one at a time, retrying when it asks to slow down. */
+function wikidata(query) {
+  const run = async () => {
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(`https://query.wikidata.org/sparql?query=${encodeURIComponent(query)}`, { headers: WIKIDATA_HEADERS });
+      if (res.ok) return (await res.json()).results.bindings;
+      if (attempt >= 4) throw new Error(`Wikidata answered ${res.status}`);
+      await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
+    }
+  };
+  const result = wikidataQueue.then(run);
+  wikidataQueue = result.catch(() => {}).then(() => new Promise((r) => setTimeout(r, 1000)));
+  return result;
+}
+
+/**
+ * The winners of an award (a Wikidata item, e.g. Q102427 for the Oscar for Best Picture), most recent first, with
+ * the year they won it. Wikidata links each winner to its TMDB id.
+ */
+async function awardWinners(award, kind) {
+  const tmdbProperty = kind === 'tv' ? 'P4983' : 'P4947';
+  const rows = await wikidata(
+    `SELECT ?tmdb (MAX(YEAR(?when)) AS ?year) WHERE {
+       ?work p:P166 ?statement . ?statement ps:P166 wd:${award} . ?work wdt:${tmdbProperty} ?tmdb .
+       OPTIONAL { ?statement pq:P585 ?when }
+     } GROUP BY ?tmdb`,
+  );
+  const winners = rows
+    .map((r) => ({ id: Number(r.tmdb.value), year: r.year ? Number(r.year.value) : null }))
+    .filter((w) => Number.isInteger(w.id));
+  const items = [];
+  for (const w of winners) {
+    const d = await tmdb(`/${kind}/${w.id}`, { language: LANGUAGE }).catch(() => null);
+    if (!d) continue;
+    const item = entry(kind, d, w.year ? `Won in ${w.year}` : null);
+    // Wikidata leaves out some years: the release year is close enough to place those.
+    items.push({ ...item, picked: true, wonIn: w.year ?? item.year ?? 0 });
+  }
+  return items.sort((a, b) => b.wonIn - a.wonIn).map(({ wonIn, ...x }) => x);
+}
+
+/** "2008", "2008 and 2010", "2008, 2009 and 2011". */
+const yearsLabel = (years) => (years.length > 1 ? `${years.slice(0, -1).join(', ')} and ${years.at(-1)}` : String(years[0]));
+
+/**
+ * Winners listed by hand as [year, 'kind:id'] (scripts/award-winners.mjs): one entry per title, with every year it
+ * won, most recent win first.
+ */
+async function listedWinners(winners) {
+  const years = new Map();
+  for (const [year, ref] of winners) years.set(ref, [...(years.get(ref) ?? []), year]);
+  const items = [];
+  for (const [ref, won] of years) {
+    const [kind, id] = ref.split(':');
+    const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE }).catch(() => null);
+    if (!d) {
+      console.warn(`  ${ref} is not on TMDB any more`);
+      continue;
+    }
+    const sorted = [...won].sort((a, b) => a - b);
+    items.push({ ...entry(kind, d, `Won in ${yearsLabel(sorted)}`), picked: true, lastWin: sorted.at(-1) });
+  }
+  return items.sort((a, b) => b.lastWin - a.lastWin).map(({ lastWin, ...x }) => x);
+}
+
 /** Every entry a collection's sources give, before filtering. */
 async function collectionItems(c) {
   const limit = c.limit ?? 40;
@@ -742,6 +811,8 @@ async function collectionItems(c) {
     if (hit) items.push({ ...hit, picked: true });
     else console.warn(`  ${c.title}: ${imdbId} is not on TMDB`);
   }
+  if (c.award) items.push(...(await awardWinners(c.award, c.kind ?? 'movie')));
+  if (c.winners) items.push(...(await listedWinners(c.winners)));
   for (const ref of c.titles ?? []) {
     const [kind, id] = ref.split(':');
     const d = await tmdb(`/${kind}/${id}`, { language: LANGUAGE }).catch(() => null);
