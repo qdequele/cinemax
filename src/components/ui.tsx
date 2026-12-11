@@ -54,6 +54,7 @@ const ICONS = {
   inbox: { ios: 'tray', android: 'inbox' },
   grid: { ios: 'square.grid.3x3', android: 'grid_view' },
   list: { ios: 'list.bullet', android: 'list' },
+  badge: { ios: 'rosette', android: 'military_tech' },
   globe: { ios: 'globe', android: 'public' },
   signOut: { ios: 'rectangle.portrait.and.arrow.right', android: 'logout' },
 } as const satisfies Record<string, SymbolViewProps['name']>;

@@ -36,6 +36,12 @@ const best = (kind, filters, minVotes = 200) => ({
   discover: { sort_by: 'vote_average.desc', 'vote_count.gte': String(minVotes), ...filters },
 });
 
+/** TMDB keyword ids used below (themoviedb.org/keyword/<id>). */
+const KEYWORD = { christmas: 207317, halloween: 3335 };
+
+/** A release-date filter for the ten years from `start` (1990 → 1990-01-01 to 1999-12-31). */
+const decade = (field, start) => ({ [`${field}.gte`]: `${start}-01-01`, [`${field}.lte`]: `${start + 9}-12-31` });
+
 /** Series genres that aren't fiction: news, reality, talk shows. */
 const NOT_FICTION = '10763,10764,10767';
 
@@ -157,6 +163,73 @@ export const COLLECTIONS = [
     limit: 100,
     source: { name: 'TMDB', url: 'https://www.themoviedb.org/tv/top-rated' },
   },
+  {
+    category: 'best',
+    title: 'NYT: 100 best TV shows of the 21st century',
+    description: 'The New York Times ranking of the best series since 2000, in its order.',
+    ranked: true,
+    // In the ranking's order, matched by hand to TMDB (Twin Peaks is the whole show: the ranking picks The Return).
+    titles: [
+      'tv:1396', 'tv:1438', 'tv:1104', 'tv:76331', 'tv:67070', 'tv:1399', 'tv:2947', 'tv:4608', 'tv:4546', 'tv:65495',
+      'tv:2316', 'tv:4589', 'tv:42282', 'tv:4278', 'tv:1274', 'tv:2996', 'tv:46533', 'tv:102619', 'tv:87108', 'tv:65494',
+      'tv:111803', 'tv:4607', 'tv:1999', 'tv:1406', 'tv:54344', 'tv:42009', 'tv:60059', 'tv:4613', 'tv:43082', 'tv:95396',
+      'tv:14658', 'tv:83867', 'tv:34594', 'tv:61662', 'tv:46648', 'tv:250307', 'tv:1972', 'tv:1407', 'tv:79788', 'tv:249042',
+      'tv:32962', 'tv:124101', 'tv:60574', 'tv:61222', 'tv:61244', 'tv:60839', 'tv:1920', 'tv:1425', 'tv:89905', 'tv:8592',
+      'tv:66573', 'tv:33907', 'tv:66732', 'tv:62476', 'tv:67883', 'tv:58957', 'tv:88728', 'tv:713', 'tv:85702', 'tv:815',
+      'tv:8514', 'tv:95480', 'tv:4507', 'tv:56305', 'tv:115004', 'tv:204284', 'tv:69478', 'tv:69740', 'tv:4533', 'tv:1414',
+      'tv:154385', 'tv:93405', 'tv:73107', 'tv:136315', 'tv:97546', 'tv:106308', 'tv:1421', 'tv:2710', 'tv:1435', 'tv:110971',
+      'tv:87739', 'tv:66859', 'tv:1436', 'tv:1044', 'tv:34549', 'tv:126308', 'tv:95215', 'tv:1405', 'tv:241259', 'tv:8624',
+      'tv:61920', 'tv:66276', 'tv:90972', 'tv:203857', 'tv:1408', 'tv:59659', 'tv:18347', 'tv:69061', 'tv:4586', 'tv:39269',
+    ],
+    limit: 100,
+    source: { name: 'The New York Times', url: 'https://www.nytimes.com/bestTV' },
+  },
+
+  // ---------- By decade ----------
+  { category: 'decade', title: 'Best movies of the 2020s', ...best('movie', decade('primary_release_date', 2020), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 2010s', ...best('movie', decade('primary_release_date', 2010), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 2000s', ...best('movie', decade('primary_release_date', 2000), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1990s', ...best('movie', decade('primary_release_date', 1990), 3000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1980s', ...best('movie', decade('primary_release_date', 1980), 2000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1970s', ...best('movie', decade('primary_release_date', 1970), 1000), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1960s', ...best('movie', decade('primary_release_date', 1960), 800), limit: 50 },
+  { category: 'decade', title: 'Best movies of the 1950s', ...best('movie', decade('primary_release_date', 1950), 500), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2020s', ...best('tv', { ...decade('first_air_date', 2020), without_genres: NOT_FICTION }, 1000), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2010s', ...best('tv', { ...decade('first_air_date', 2010), without_genres: NOT_FICTION }, 1000), limit: 50 },
+  { category: 'decade', title: 'Best series of the 2000s', ...best('tv', { ...decade('first_air_date', 2000), without_genres: NOT_FICTION }, 500), limit: 50 },
+  { category: 'decade', title: 'Best series of the 1990s', ...best('tv', { ...decade('first_air_date', 1990), without_genres: NOT_FICTION }, 300), limit: 50 },
+  { category: 'decade', title: 'Best series of the 1980s', ...best('tv', { ...decade('first_air_date', 1980), without_genres: NOT_FICTION }, 100), limit: 50 },
+
+  // ---------- Around the world ----------
+  // TMDB counts co-productions for every country involved, and a small country's best rated titles with few votes are
+  // often fan-rated: the vote floors are as high as each country's catalogue allows.
+  { category: 'country', title: 'Best American movies', ...best('movie', { with_origin_country: 'US' }, 3000) },
+  { category: 'country', title: 'Best British movies', ...best('movie', { with_origin_country: 'GB' }, 3000) },
+  { category: 'country', title: 'Best French movies', ...best('movie', { with_origin_country: 'FR' }, 500) },
+  { category: 'country', title: 'Best Italian movies', ...best('movie', { with_origin_country: 'IT' }, 300) },
+  { category: 'country', title: 'Best Spanish movies', ...best('movie', { with_origin_country: 'ES' }, 300) },
+  { category: 'country', title: 'Best German movies', ...best('movie', { with_origin_country: 'DE' }, 300) },
+  { category: 'country', title: 'Best Japanese movies', ...best('movie', { with_origin_country: 'JP' }, 300) },
+  { category: 'country', title: 'Best Korean movies', ...best('movie', { with_origin_country: 'KR' }, 500) },
+  { category: 'country', title: 'Best Hong Kong movies', ...best('movie', { with_origin_country: 'HK' }, 300) },
+  { category: 'country', title: 'Best Chinese movies', ...best('movie', { with_origin_country: 'CN' }, 300) },
+  { category: 'country', title: 'Best Indian movies', ...best('movie', { with_origin_country: 'IN' }, 300) },
+  { category: 'country', title: 'Best Danish movies', ...best('movie', { with_origin_country: 'DK' }, 300) },
+  { category: 'country', title: 'Best Swedish movies', ...best('movie', { with_origin_country: 'SE' }, 300) },
+  { category: 'country', title: 'Best Mexican movies', ...best('movie', { with_origin_country: 'MX' }, 300) },
+  { category: 'country', title: 'Best Brazilian movies', ...best('movie', { with_origin_country: 'BR' }, 300) },
+  { category: 'country', title: 'Best Argentinian movies', ...best('movie', { with_origin_country: 'AR' }, 150) },
+  { category: 'country', title: 'Best American series', ...best('tv', { with_origin_country: 'US', without_genres: NOT_FICTION }, 1000) },
+  { category: 'country', title: 'Best British series', ...best('tv', { with_origin_country: 'GB', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best Korean series', ...best('tv', { with_origin_country: 'KR', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best Japanese series', ...best('tv', { with_origin_country: 'JP', without_genres: NOT_FICTION }, 200) },
+  { category: 'country', title: 'Best Spanish series', ...best('tv', { with_origin_country: 'ES', without_genres: NOT_FICTION }, 300) },
+  { category: 'country', title: 'Best German series', ...best('tv', { with_origin_country: 'DE', without_genres: NOT_FICTION }, 300) },
+
+  // ---------- Seasonal ----------
+  { category: 'holiday', title: 'Best Christmas movies', ...best('movie', { with_keywords: String(KEYWORD.christmas) }, 500), limit: 50 },
+  { category: 'holiday', title: 'Best Halloween movies', ...best('movie', { with_keywords: String(KEYWORD.halloween) }, 300), limit: 50 },
+  { category: 'holiday', title: 'Horror for Halloween night', ...best('movie', { with_genres: String(MOVIE.horror) }, 2000), limit: 50 },
 
   // ---------- By genre ----------
   { category: 'genre', title: 'Best French romantic movies', ...best('movie', { with_genres: String(MOVIE.romance), with_origin_country: 'FR' }, 150) },

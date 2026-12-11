@@ -1,16 +1,16 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Alert, FlatList, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Portrait } from '@/components/collection-card';
 import { openTitleActions } from '@/components/title-actions';
-import { ErrorState, Icon, Loading, Poster, ProgressBar, T, type IconName } from '@/components/ui';
+import { Button, ErrorState, Icon, Loading, Poster, ProgressBar, T, type IconName } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
-import { isPersonList, listProgress, subtitle } from '@/lib/collections';
+import { badgeLabel, isPersonList, listProgress, notInLibrary, subtitle } from '@/lib/collections';
 import type { Collection, CollectionItem } from '@/lib/meili';
-import { titleKey, useCollection, useLibraryStatus, type TitleStatus } from '@/lib/queries';
+import { titleKey, useAddToWatchlist, useCollection, useLibraryStatus, type TitleStatus } from '@/lib/queries';
 
 const BADGE: Record<TitleStatus, { icon: IconName; label: string; color: string }> = {
   seen: { icon: 'checkCircle', label: 'Seen', color: Colors.accent },
@@ -28,11 +28,39 @@ export default function ListScreen() {
   const list = useCollection(id);
   const library = useLibraryStatus();
   const [hideSeen, setHideSeen] = useState(false);
+  const [added, setAdded] = useState(0);
+  const [adding, setAdding] = useState(0); // how many titles the running add started with
+  const add = useAddToWatchlist(setAdded);
 
   if (!list.data) return list.error ? <ErrorState error={list.error} /> : <Loading />;
 
   const c = list.data;
   const progress = listProgress(c.items, library.status);
+  const rest = notInLibrary(c.items, library.status);
+
+  const addRest = () =>
+    Alert.alert(
+      `Add ${rest.length} title${rest.length > 1 ? 's' : ''} to your watchlist?`,
+      'Movies go to your watchlist and series are followed, with nothing marked as seen. Titles you already have stay as they are.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Add',
+          onPress: () => {
+            setAdded(0);
+            setAdding(rest.length);
+            add.mutate(
+              rest.map(({ kind, tmdb_id }) => ({ kind, tmdb_id })),
+              {
+                onSuccess: (failed) =>
+                  failed.length ? Alert.alert('Some titles were not added', `${failed.length} could not be loaded. Try again later.`) : undefined,
+                onError: (e) => Alert.alert('Could not add them', String(e)),
+              }
+            );
+          },
+        },
+      ]
+    );
   // Positions are kept when seen titles are hidden: "#3" still means third best.
   const rows = c.items
     .map((item, i) => ({ item, rank: i + 1 }))
@@ -44,7 +72,18 @@ export default function ListScreen() {
       keyExtractor={({ item }) => titleKey(item.kind, item.tmdb_id)}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ paddingHorizontal: Spacing.lg, paddingBottom: insets.bottom + Spacing.xxl }}
-      ListHeaderComponent={<Header c={c} progress={progress} ready={library.ready} hideSeen={hideSeen} onHideSeen={setHideSeen} />}
+      ListHeaderComponent={
+        <Header
+          c={c}
+          progress={progress}
+          ready={library.ready}
+          hideSeen={hideSeen}
+          onHideSeen={setHideSeen}
+          rest={rest.length}
+          onAddRest={addRest}
+          adding={add.isPending ? `Adding ${added} of ${adding}…` : null}
+        />
+      }
       ListEmptyComponent={
         <T variant="caption" style={{ textAlign: 'center', marginTop: Spacing.xl }}>
           You’ve seen everything in this list.
@@ -63,13 +102,20 @@ function Header({
   ready,
   hideSeen,
   onHideSeen,
+  rest,
+  onAddRest,
+  adding,
 }: {
   c: Collection;
   progress: ReturnType<typeof listProgress>;
   ready: boolean;
   hideSeen: boolean;
   onHideSeen: (v: boolean) => void;
+  rest: number;
+  onAddRest: () => void;
+  adding: string | null;
 }) {
+  const complete = progress.total > 0 && progress.seen === progress.total;
   const person = isPersonList(c.category);
   const source = c.source;
   return (
@@ -94,6 +140,16 @@ function Header({
         </Pressable>
       ) : null}
 
+      {ready && complete ? (
+        <View style={styles.badge} accessibilityRole="text" accessibilityLabel={`Badge earned: ${badgeLabel(c)}`}>
+          <Icon name="badge" size={28} color={Colors.accent} />
+          <View style={{ flex: 1 }}>
+            <T style={{ fontWeight: '700' }}>{badgeLabel(c)}</T>
+            <T variant="caption">You’ve seen everything in this list.</T>
+          </View>
+        </View>
+      ) : null}
+
       {ready ? (
         <View style={styles.progress}>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -116,6 +172,16 @@ function Header({
             />
           </View>
         </View>
+      ) : null}
+
+      {ready && (rest > 0 || adding) ? (
+        <Button
+          kind="secondary"
+          icon="bookmark"
+          title={adding ?? `Add the ${rest} other${rest > 1 ? 's' : ''} to my watchlist`}
+          loading={!!adding}
+          onPress={onAddRest}
+        />
       ) : null}
     </View>
   );
@@ -167,6 +233,16 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   toggle: { flexDirection: 'row', alignItems: 'center', marginTop: Spacing.xs },
+  badge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.md,
+    padding: Spacing.md,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.accent,
+    backgroundColor: Colors.surface,
+  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

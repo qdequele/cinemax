@@ -193,7 +193,7 @@ export async function getMovie(tmdbId: number, signal?: AbortSignal): Promise<Mo
 
 // ---------- Collections (curated lists: scripts/collections.mjs) ----------
 
-export type CollectionCategory = 'franchise' | 'director' | 'actor' | 'best' | 'genre';
+export type CollectionCategory = 'franchise' | 'director' | 'actor' | 'best' | 'decade' | 'country' | 'holiday' | 'genre';
 
 /** A title in a collection. `note` is the role for an actor's list ("as Walter White"). */
 export type CollectionItem = {
@@ -245,6 +245,16 @@ export async function getCollection(id: string, signal?: AbortSignal): Promise<C
   );
   if (!r.hits[0]) throw new Error('This list is no longer in the catalogue.');
   return r.hits[0];
+}
+
+/** Every list with the ids of its titles ("tv-1396"), to find the ones you have completed. */
+export async function getListMembership(signal?: AbortSignal) {
+  const r = await call<{ hits: (Pick<CollectionSummary, 'id' | 'category' | 'title'> & { title_ids: string[] })[] }>(
+    '/indexes/collections/search',
+    { q: '', sort: ['order:asc'], limit: 500, attributesToRetrieve: ['id', 'category', 'title', 'title_ids'] },
+    signal
+  );
+  return r.hits;
 }
 
 /** The lists a title is in, for its page. */
