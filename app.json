@@ -47,7 +47,8 @@
         }
       ],
       "expo-apple-authentication",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,

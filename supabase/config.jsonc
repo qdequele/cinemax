@@ -496,5 +496,13 @@
       // and column/key alignment. Set to "null" to emit raw, unformatted SQL.
       // "format_options": "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}",
     }
+  },
+  "functions": {
+    "watch-providers": {
+      "enabled": true,
+      "verify_jwt": false,
+      "import_map": "./functions/watch-providers/deno.json",
+      "entrypoint": "./functions/watch-providers/index.ts"
+    }
   }
 }
