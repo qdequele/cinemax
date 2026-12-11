@@ -125,6 +125,26 @@ function migrate() {
 }
 migrate();
 
+// ---------- Transactions ----------
+
+let queue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs `task` in a transaction, once every transaction started before it has finished.
+ *
+ * expo-sqlite's async transactions all share this one connection and are not exclusive. Two at once (a sync
+ * refreshing shows while the user marks an episode, or two syncs) fail with "cannot start a transaction within
+ * a transaction", and the first COMMIT ends the other's work early ("cannot commit - no transaction is active").
+ * Every transaction in the app goes through here, so they take turns.
+ *
+ * Never call it from inside another transaction's task: the inner one would wait for the outer one forever.
+ */
+export function transaction(task: () => Promise<void>): Promise<void> {
+  const run = queue.then(() => db.withTransactionAsync(task));
+  queue = run.catch(() => {}); // a failed transaction must not block the ones after it
+  return run;
+}
+
 // ---------- Settings ----------
 
 export function getSetting(key: string): string | undefined {
@@ -294,7 +314,7 @@ export async function isFollowing(showId: number) {
 }
 
 export async function unfollowShow(showId: number) {
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     const watched = await db.getAllAsync<{ episode_id: number }>('SELECT episode_id FROM watched_episodes WHERE show_id = ?', showId);
     await touch('show', showId);
     for (const w of watched) await touch('episode', w.episode_id, showId);
@@ -305,7 +325,7 @@ export async function unfollowShow(showId: number) {
 }
 
 export async function setArchived(showId: number, archived: boolean) {
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     await db.runAsync('UPDATE shows SET archived = ? WHERE id = ?', archived ? 1 : 0, showId);
     await touch('show', showId);
   });
@@ -316,7 +336,7 @@ export async function setArchived(showId: number, archived: boolean) {
 export async function setEpisodesWatched(showId: number, episodeIds: number[], watched: boolean) {
   if (episodeIds.length === 0) return;
   const now = Date.now();
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     for (const id of episodeIds) {
       if (watched) {
         await db.runAsync(
@@ -390,7 +410,7 @@ export async function upsertMovie(
 }
 
 export async function removeMovie(id: number) {
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     await db.runAsync('DELETE FROM movies WHERE id = ?', id);
     await touch('movie', id);
   });
@@ -437,7 +457,7 @@ const TABLE = { show: 'shows', movie: 'movies' } as const;
 /** Rates a followed show or a saved movie from 1 to 5 stars; null clears the rating. */
 export async function setRating(kind: TitleKind, id: number, rating: number | null) {
   if (rating !== null && !(Number.isInteger(rating) && rating >= 1 && rating <= 5)) throw new Error('A rating is 1 to 5 stars.');
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     const r = await db.runAsync(`UPDATE ${TABLE[kind]} SET rating = ? WHERE id = ?`, rating, id);
     if (r.changes === 0) throw new Error(kind === 'show' ? 'Add the show to your shows first.' : 'Add the movie to your movies first.');
     await touch(kind, id);
@@ -446,7 +466,7 @@ export async function setRating(kind: TitleKind, id: number, rating: number | nu
 
 /** Makes a followed show or a saved movie a favourite, or takes it out. Favourites keep the order they were added in. */
 export async function setFavorite(kind: TitleKind, id: number, favorite: boolean, now = Date.now()) {
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     const r = await db.runAsync(
       `UPDATE ${TABLE[kind]} SET favorited_at = CASE WHEN ? THEN COALESCE(favorited_at, ?) ELSE NULL END WHERE id = ?`,
       favorite ? 1 : 0,
@@ -465,7 +485,7 @@ export async function setWatchDetails(kind: 'episode' | 'movie', id: number, pat
   if (fields.length === 0) return;
   const set = fields.map((f) => `${f} = ?`).join(', ');
   const values = fields.map((f) => patch[f] ?? null);
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     if (kind === 'episode') {
       const w = await db.getFirstAsync<{ show_id: number }>('SELECT show_id FROM watched_episodes WHERE episode_id = ?', id);
       if (!w) throw new Error('Mark the episode as watched first.');
@@ -529,8 +549,7 @@ export function getEarnedBadges() {
 
 /**
  * Keeps newly earned cards. Cards already kept are left as they are. `seen` = no need to show it off.
- * One statement, not a transaction: async transactions on this connection must not overlap (a show refresh
- * may be running).
+ * One statement, so it needs no transaction.
  */
 export async function saveEarnedBadges(rows: { id: string; earned_at: number; face: string; seen: boolean }[]) {
   if (rows.length === 0) return;

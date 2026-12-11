@@ -15,7 +15,7 @@
  */
 import { useSyncExternalStore } from 'react';
 
-import { db, getSetting, setSetting, type OutboxKind } from './db';
+import { db, getSetting, setSetting, transaction, type OutboxKind } from './db';
 import { getMovie } from './meili';
 import { getSession, supabase } from './supabase';
 
@@ -104,7 +104,7 @@ export async function backedUpCounts() {
 async function seed(userId: string) {
   const key = `history_seeded:${userId}`;
   if (getSetting(key)) return;
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     await db.runAsync(`INSERT OR IGNORE INTO sync_outbox (kind, tmdb_id, show_id, changed_at) SELECT 'show', id, NULL, added_at FROM shows`);
     await db.runAsync(
       `INSERT OR IGNORE INTO sync_outbox (kind, tmdb_id, show_id, changed_at) SELECT 'episode', episode_id, show_id, watched_at FROM watched_episodes`
@@ -180,7 +180,7 @@ async function push(userId: string) {
     }
     if (items.length > 0) check(await supabase.rpc('push_library_items', { items }));
     // A change made while this batch was uploading has a newer date: it stays for the next round.
-    await db.withTransactionAsync(async () => {
+    await transaction(async () => {
       for (const o of batch) {
         await db.runAsync('DELETE FROM sync_outbox WHERE kind = ? AND tmdb_id = ? AND changed_at = ?', o.kind, o.tmdb_id, o.changed_at);
       }
@@ -248,7 +248,7 @@ async function apply(rows: RemoteItem[]) {
   }
 
   const added: number[] = [];
-  await db.withTransactionAsync(async () => {
+  await transaction(async () => {
     for (const r of fresh) {
       if (r.kind === 'episode') {
         if (r.removed) await db.runAsync('DELETE FROM watched_episodes WHERE episode_id = ?', r.tmdb_id);
