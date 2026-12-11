@@ -61,9 +61,12 @@ Providers → Apple, with `com.qdequele.Cinemax` under Client IDs; no secret key
 from the app), and a build from your Mac after the capability was added, so Expo can add Sign in with
 Apple to the App ID and the provisioning profile (see TestFlight below).
 
-The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). Only what people see
-changed: the bundle identifier, the EAS slug, the `cinemax://` scheme (kept next to `showframe://`) and the
-local database name are unchanged.
+The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). The app, the GitHub
+repository (`qdequele/showframe`), the Supabase project, the EAS project's display name and the App Store
+listing (`store.config.json`) are now named Showframe. Four things keep the old name: the EAS project slug
+`Cinemax` (expo.dev can't rename a slug in place), the bundle identifier `com.qdequele.Cinemax` (Apple locks
+it once a build is uploaded), the `cinemax://` scheme (kept next to `showframe://` for old links) and the
+on-device database `cinemax.db` (renaming it would lose people's libraries).
 
 The website (landing page, privacy policy and help, linked from the App Store listing and Settings → About) is
 in `website/`; the App Store listing, privacy answers and review notes are in `store/app-store.md`.
@@ -125,7 +128,7 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 - **It leaves some titles out:** adult titles, and titles with neither a poster nor a summary.
 - **Stay current:** after a full import, run `--changes` once a day. On a machine without the saved
   progress, use `--changes 2` to look back a fixed number of days.
-- **A title the app can't open** ("not in the Cinemax catalogue yet") was left out by the mode you
+- **A title the app can't open** ("not in the Showframe catalogue yet") was left out by the mode you
   ran: the popular modes load only part of TMDB. The full import loads everything.
 - **Updates on GitHub:** `.github/workflows/search-index-changes.yml` runs `--changes 2` every day at
   06:30 UTC, and `--lists` every 6 hours. You can also start it by hand from the Actions tab and
