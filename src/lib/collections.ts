@@ -12,6 +12,7 @@ export const CATEGORIES: { key: CollectionCategory; title: string }[] = [
   { key: 'director', title: 'Great directors' },
   { key: 'actor', title: 'Famous actors' },
   { key: 'best', title: 'Best of all time' },
+  { key: 'award', title: 'Award winners' },
   { key: 'decade', title: 'By decade' },
   { key: 'country', title: 'Around the world' },
   { key: 'holiday', title: 'Seasonal' },

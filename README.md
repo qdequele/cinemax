@@ -118,7 +118,7 @@ Set `MEILI_HOST`, `MEILI_ADMIN_KEY` and `TMDB_API_KEY` in `.env` (see `.env.exam
 
 The curated lists are defined in `scripts/collections.mjs`, and every import mode rebuilds them from TMDB
 (`--lists` alone takes under a minute), so a director's new film or a franchise's new entry appears on its own.
-Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `decade`, `country`, `holiday`, `genre`) and a source:
+Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `award`, `decade`, `country`, `holiday`, `genre`) and a source:
 
 | Source | Gives | Example |
 | --- | --- | --- |
@@ -127,10 +127,13 @@ Each entry names a Discover row (`franchise`, `director`, `actor`, `best`, `deca
 | `keyword: id` | every movie and series TMDB tags with it | the Marvel Cinematic Universe (`180547`) |
 | `discover: {…}` | a TMDB discover query: a genre, a country, a studio… | best French romantic movies |
 | `tmdbList: id` | a public list made on themoviedb.org, in its order | a magazine's ranking, built there |
-| `imdb: ['tt…']`, `titles: ['tv:1399']` | titles picked by hand | |
+| `imdb: ['tt…']`, `titles: ['tv:1399']` | titles picked by hand | the NYT's 100 best TV shows (`titles`) |
+| `award: 'Q…'` | an award's winners, most recent first, from Wikidata | the Oscar for Best Picture (`Q102427`) |
 
 - **Rankings from the press** (a newspaper's 100 best series, say) aren't in TMDB's data: make the list on
   themoviedb.org (or find one someone made) and add it with `tmdbList`, or list its IMDb ids with `imdb`.
+- **Award lists come from Wikidata**, which links each winner to TMDB. Its coverage varies: check that it lists
+  every winner before adding an award (the César, the BAFTA, the Golden Globes and the Emmys are still patchy).
 - **Every listed title can be opened**: the script adds the ones the popular import left out to `titles`.
 - Titles with fewer than 20 TMDB votes (80 for directors, to keep student shorts and music videos out) are left out
   unless they come out within two years or were picked by hand.

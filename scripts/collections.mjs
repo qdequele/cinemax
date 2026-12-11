@@ -18,6 +18,9 @@
  *   tmdbList: id             a public list made on themoviedb.org (the number in /list/<id>), in its order.
  *                            The way to bring in a magazine's ranking: build or find the list there.
  *   imdb: ['tt…', …]         IMDb ids, in the given order.
+ *   award: 'Q102427'        the winners of an award, most recent first, from Wikidata (the Q number on
+ *                            wikidata.org; add `kind: 'tv'` for a series award). Check that Wikidata lists
+ *                            every winner first: its coverage varies from one award to another.
  *   titles: ['movie:11', 'tv:82856', …]   TMDB ids, added to whatever the source above found.
  *
  * Options: `title` (required except for people), `description`, `limit` (default 40), `ranked` (show the
@@ -230,6 +233,17 @@ export const COLLECTIONS = [
   { category: 'holiday', title: 'Best Christmas movies', ...best('movie', { with_keywords: String(KEYWORD.christmas) }, 500), limit: 50 },
   { category: 'holiday', title: 'Best Halloween movies', ...best('movie', { with_keywords: String(KEYWORD.halloween) }, 300), limit: 50 },
   { category: 'holiday', title: 'Horror for Halloween night', ...best('movie', { with_genres: String(MOVIE.horror) }, 2000), limit: 50 },
+
+  // ---------- Awards ----------
+  // Only awards whose winners Wikidata lists completely (checked in December 2026). Not yet: the César, the BAFTA,
+  // the Golden Globes and the Emmys, where half the winners or more are missing.
+  { category: 'award', title: 'Oscar for Best Picture', description: 'Every film that won the Academy Award for Best Picture, most recent first.', award: 'Q102427', limit: 120 },
+  { category: 'award', title: 'Oscar for Best International Feature', description: 'Every winner of the Academy Award for the best film not in English, most recent first.', award: 'Q105304', limit: 120 },
+  { category: 'award', title: 'Oscar for Best Animated Feature', description: 'Every winner since the award began in 2002, most recent first.', award: 'Q106800', limit: 120 },
+  { category: 'award', title: 'Oscar for Best Documentary', description: 'Every winner of the Academy Award for Best Documentary Feature, most recent first.', award: 'Q111332', limit: 120 },
+  { category: 'award', title: "Palme d'Or", description: 'Every film that won the top prize of the Cannes Film Festival, most recent first.', award: 'Q179808', limit: 120 },
+  { category: 'award', title: 'Golden Lion', description: 'Every film that won the top prize of the Venice Film Festival, most recent first.', award: 'Q209459', limit: 120 },
+  { category: 'award', title: 'Golden Bear', description: 'Every film that won the top prize of the Berlin Film Festival, most recent first.', award: 'Q154590', limit: 120 },
 
   // ---------- By genre ----------
   { category: 'genre', title: 'Best French romantic movies', ...best('movie', { with_genres: String(MOVIE.romance), with_origin_country: 'FR' }, 150) },

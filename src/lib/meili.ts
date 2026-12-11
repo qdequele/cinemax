@@ -193,7 +193,7 @@ export async function getMovie(tmdbId: number, signal?: AbortSignal): Promise<Mo
 
 // ---------- Collections (curated lists: scripts/collections.mjs) ----------
 
-export type CollectionCategory = 'franchise' | 'director' | 'actor' | 'best' | 'decade' | 'country' | 'holiday' | 'genre';
+export type CollectionCategory = 'franchise' | 'director' | 'actor' | 'best' | 'award' | 'decade' | 'country' | 'holiday' | 'genre';
 
 /** A title in a collection. `note` is the role for an actor's list ("as Walter White"). */
 export type CollectionItem = {
