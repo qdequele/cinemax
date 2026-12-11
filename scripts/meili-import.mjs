@@ -527,8 +527,15 @@ async function importAll() {
   await warnAboutEmbedder();
   const state = loadState();
   const startedAt = isoDate(new Date());
+  // While one kind is still unfinished, a run continues the interrupted import: the kinds it finished
+  // are skipped. Once every kind is done, the next run starts a new full import.
+  const resuming = ['tv', 'movie'].some((kind) => state[kind] && !state[kind].done);
   for (const kind of ['tv', 'movie']) {
     let progress = state[kind];
+    if (resuming && progress?.done) {
+      console.log(`${kind}: already imported in this run, skipped`);
+      continue;
+    }
     const name = await downloadExport(kind, progress && !progress.done ? progress.export : undefined);
     if (!progress || progress.export !== name || progress.done) progress = { export: name, offset: 0 };
     let ids = await readExport(name);
@@ -564,6 +571,9 @@ async function importAll() {
 }
 
 async function importChanges() {
+  // The daily run also puts the index settings back if an older copy of this script changed them.
+  // It sends nothing when they already match.
+  await prepareIndex();
   const state = loadState();
   const today = new Date();
   const days = Number(option('--changes') ?? 0);
