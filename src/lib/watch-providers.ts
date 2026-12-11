@@ -4,7 +4,7 @@
  * so the app needs no TMDB key and the answer is never older than a few hours.
  *
  * The country is the phone's region (Settings → General → Language & Region) unless one was picked
- * in Cinemax's Settings.
+ * in Showframe's Settings.
  */
 import { useQuery } from '@tanstack/react-query';
 import { getLocales } from 'expo-localization';

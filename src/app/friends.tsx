@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Field, Icon, Loading, T } from '@/components/ui';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { Profile } from '@/lib/cloud';
-import { useFriendAction, useFriendships, useUserSearch } from '@/lib/social';
+import { useBlocked, useFriendAction, useFriendships, useUserSearch } from '@/lib/social';
 
 type Person = Pick<Profile, 'id' | 'username' | 'display_name'>;
 
@@ -15,6 +15,7 @@ export default function FriendsScreen() {
   const [query, setQuery] = useState('');
   const { data: friendships, isLoading } = useFriendships();
   const search = useUserSearch(query);
+  const { data: blocked } = useBlocked();
   const action = useFriendAction();
 
   const run = (a: 'add' | 'accept' | 'remove', id: string) =>
@@ -42,7 +43,7 @@ export default function FriendsScreen() {
 
       {searching ? (
         <Section title="People">
-          {(search.data ?? []).map((p) => {
+          {(search.data ?? []).filter((p) => !blocked?.includes(p.id)).map((p) => {
             const f = known.get(p.id);
             return (
               <PersonRow key={p.id} person={p}>

@@ -285,8 +285,8 @@
       // Uncomment to customize email template
       // The app signs in with a typed code, so both emails carry {{ .Token }} (new accounts get "confirmation").
       "template": {
-        "confirmation": { "subject": "Your Cinemax code", "content_path": "./supabase/templates/confirmation.html" },
-        "magic_link": { "subject": "Your Cinemax code", "content_path": "./supabase/templates/magic_link.html" }
+        "confirmation": { "subject": "Your Showframe code", "content_path": "./supabase/templates/confirmation.html" },
+        "magic_link": { "subject": "Your Showframe code", "content_path": "./supabase/templates/magic_link.html" }
       },
 
       // Uncomment to customize notification email template
@@ -503,6 +503,13 @@
       "verify_jwt": false,
       "import_map": "./functions/watch-providers/deno.json",
       "entrypoint": "./functions/watch-providers/index.ts"
+    },
+    // Signed-in users only: the platform checks the session token before the function runs.
+    "delete-account": {
+      "enabled": true,
+      "verify_jwt": true,
+      "import_map": "./functions/delete-account/deno.json",
+      "entrypoint": "./functions/delete-account/index.ts"
     }
   }
 }

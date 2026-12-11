@@ -131,7 +131,7 @@ export function HeaderClose({ title, onPress = closeModal }: { title?: string; o
 
 // ---------- The Frame motif ----------
 
-/** Viewfinder corners around its children: the mark of the Cinemax identity. */
+/** Viewfinder corners around its children: the mark of the Showframe identity. */
 export function Viewfinder({
   size,
   thickness = 2,
@@ -158,11 +158,11 @@ export function Viewfinder({
   );
 }
 
-/** The Cinemax mark: viewfinder corners in bone around an acid dot. */
+/** The Showframe mark: viewfinder corners in bone around an acid dot. */
 export function Logo({ size = 56 }: { size?: number }) {
   const dot = Math.round(size * 0.2);
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel="Cinemax">
+    <View accessible accessibilityRole="image" accessibilityLabel="Showframe">
       <Viewfinder size={size} thickness={Math.max(2, Math.round(size * 0.07))}>
         <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: Colors.accent }} />
       </Viewfinder>

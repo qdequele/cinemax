@@ -86,7 +86,7 @@ export function BadgeCard({
 
         {/* Header: brand and collector number */}
         <View style={styles.row}>
-          <T style={[styles.tiny, { fontSize: Math.max(7, 9 * s), letterSpacing: 2 * s }]}>CINEMAX</T>
+          <T style={[styles.tiny, { fontSize: Math.max(7, 9 * s), letterSpacing: 2 * s }]}>SHOWFRAME</T>
           <T style={[styles.tiny, { fontSize: Math.max(7, 9 * s) }]}>{cardNumber(face.number)}</T>
         </View>
 
@@ -261,7 +261,7 @@ export function CardBack({ width }: { width: number }) {
       <LinearGradient colors={['#1F1F1F', '#0B0B0B']} style={StyleSheet.absoluteFill} />
       <View style={[StyleSheet.absoluteFill, { margin: 12 * s, borderWidth: 1, borderColor: Colors.border, borderRadius: 8 * s, alignItems: 'center', justifyContent: 'center', gap: 14 * s }]}>
         <Logo size={72 * s} />
-        <T style={[styles.tiny, { fontSize: 11 * s, letterSpacing: 4 * s, color: Colors.textSecondary }]}>CINEMAX</T>
+        <T style={[styles.tiny, { fontSize: 11 * s, letterSpacing: 4 * s, color: Colors.textSecondary }]}>SHOWFRAME</T>
       </View>
     </View>
   );

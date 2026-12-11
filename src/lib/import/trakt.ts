@@ -90,7 +90,7 @@ export function parseTrakt(files: ExportFile[]): ImportData {
         }
       }
     } else if ('listed_at' in e && (isObj(e.movie) || isObj(e.show))) {
-      // Watchlist entry. Seasons and episodes on the watchlist have no place in Cinemax.
+      // Watchlist entry. Seasons and episodes on the watchlist have no place in Showframe.
       const at = date(e.listed_at);
       if (e.type === 'movie' || (!e.type && isObj(e.movie))) {
         const movie = movieOf(e.movie as Title);
@@ -124,7 +124,7 @@ export function parseTrakt(files: ExportFile[]): ImportData {
       notes.push(`${f.name.split('/').pop()} is not valid JSON and was skipped.`);
     }
   }
-  if (ignored) notes.push(`${ignored} ${ignored === 1 ? 'entry' : 'entries'} (seasons on the watchlist, collections, …) skipped: Cinemax has no place for them.`);
+  if (ignored) notes.push(`${ignored} ${ignored === 1 ? 'entry' : 'entries'} (seasons on the watchlist, collections, …) skipped: Showframe has no place for them.`);
 
   return { source: 'trakt', shows: [...shows.values()], episodes: [...episodes.values()], movies: [...movies.values()], notes };
 }
