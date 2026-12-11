@@ -62,11 +62,12 @@ from the app), and a build from your Mac after the capability was added, so Expo
 Apple to the App ID and the provisioning profile (see TestFlight below).
 
 The app was called Cinemax until its App Store launch (CINEMAX is an HBO trademark). The app, the GitHub
-repository (`qdequele/showframe`), the Supabase project, the EAS project's display name and the App Store
-listing (`store.config.json`) are now named Showframe. Four things keep the old name: the EAS project slug
-`Cinemax` (expo.dev can't rename a slug in place), the bundle identifier `com.qdequele.Cinemax` (Apple locks
-it once a build is uploaded), the `cinemax://` scheme (kept next to `showframe://` for old links) and the
-on-device database `cinemax.db` (renaming it would lose people's libraries).
+repository (`qdequele/showframe`), the Supabase project, the EAS project (`@qdequele/showframe`, which
+replaced `@qdequele/Cinemax` on 2026-12-11 because expo.dev can't rename a slug) and the App Store listing
+(`store.config.json`) are named Showframe. Three things keep the old name: the bundle identifier
+`com.qdequele.Cinemax` (Apple locks it once a build is uploaded), the `cinemax://` scheme (kept next to
+`showframe://` for old links) and the on-device database `cinemax.db` (renaming it would lose people's
+libraries).
 
 The website (landing page, privacy policy and help, linked from the App Store listing and Settings → About) is
 in `website/`; the App Store listing, privacy answers and review notes are in `store/app-store.md`.
@@ -220,7 +221,7 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 
 1. Give the production build its public settings (the same four `EXPO_PUBLIC_` values as `.env`, never
    the admin or TMDB keys):
-   `npx eas-cli@latest env:set production --name EXPO_PUBLIC_MEILI_HOST --value … --visibility plaintext`,
+   `npx eas-cli@latest env:create production --name EXPO_PUBLIC_MEILI_HOST --value … --visibility plaintext`,
    then the same for `EXPO_PUBLIC_SUPABASE_URL` (plaintext), `EXPO_PUBLIC_MEILI_SEARCH_KEY` and
    `EXPO_PUBLIC_SUPABASE_KEY` (sensitive).
 2. Run the first build and upload from your terminal, so EAS can sign in to Apple, create the signing
@@ -230,6 +231,11 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
    (done: 6845740532).
 4. Create an Expo access token (expo.dev → Account settings → Access tokens) and add it to the GitHub
    repository as the `EXPO_TOKEN` secret.
+
+For the `@qdequele/showframe` project (2026-12-11): steps 1, 3 and 4 are done, and the iOS build number was
+carried over from the old project (20, so the next build is 21). Step 2 is `npx eas-cli@latest credentials -p ios`
+once, to link the existing distribution certificate, a provisioning profile and the App Store Connect API key to
+the new project; until then the GitHub TestFlight build fails at signing.
 
 ## Code map
 

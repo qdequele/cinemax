@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Showframe",
-    "slug": "Cinemax",
+    "slug": "showframe",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -57,7 +57,7 @@
     "backgroundColor": "#101010",
     "extra": {
       "eas": {
-        "projectId": "5ac5b799-002f-4a96-9746-777c71761394"
+        "projectId": "079ff162-0370-4b21-957b-d2b96a167347"
       }
     },
     "owner": "qdequele"
