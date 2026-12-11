@@ -1,9 +1,17 @@
 /**
  * Types and image URLs for The Movie Database (TMDB) data. The app never calls the TMDB API: the
  * import script copies everything into Meilisearch (see src/lib/meili.ts). Only poster and still
- * images load from TMDB's image server, which needs no key.
+ * images load from TMDB's image server, which needs no key. "Where to watch" asks TMDB through a
+ * Supabase function (see src/lib/watch-providers.ts).
  */
 const IMAGE_BASE = 'https://image.tmdb.org/t/p';
+
+/** TMDB's short logo, from themoviedb.org/about/logos-attribution, for the credit its terms require. */
+export const TMDB_LOGO =
+  'https://www.themoviedb.org/assets/v4/logos/v2/blue_short-8e7b30f73a4020692ccca9c88bafe5dcb6f8a62a4c6bc55cd9ba82bb2cd95f6c.svg';
+
+/** The notice TMDB's API terms of use require, in their wording. */
+export const TMDB_NOTICE = 'This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.';
 
 export type ImageSize = 'w92' | 'w185' | 'w342' | 'w500' | 'w780' | 'w1280' | 'original';
 

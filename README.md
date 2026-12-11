@@ -45,6 +45,10 @@ account, friends and public profile live in Supabase.
 - **Accounts**: sign in with Apple (iOS) or with a code sent by email, then pick a username. A password
   can be added from the profile. Apple shares your name only on the first sign-in; it becomes the profile
   name if you have none.
+- **Where to watch**: each show and movie page lists the services it's on (stream, free, free with ads,
+  rent, buy) in your country: your phone's region, or one you pick in Settings → Where to watch. Tap a
+  service to open TMDB's page for the title, which links on to the offers. The data is JustWatch's,
+  fetched from TMDB when the page opens (see below).
 
 ## Setup
 
@@ -52,6 +56,20 @@ Sign in with Apple needs, once: the Apple provider turned on in Supabase (Authen
 Providers → Apple, with `com.qdequele.Cinemax` under Client IDs; no secret key is needed for sign-in
 from the app), and a build from your Mac after the capability was added, so Expo can add Sign in with
 Apple to the App ID and the provisioning profile (see TestFlight below).
+
+Where to watch needs, once: the `watch-providers` Edge Function deployed, with a TMDB key in its
+secrets. The app has no TMDB key; it calls this function with its publishable key, and the function asks
+TMDB for one title in one country.
+
+```bash
+supabase secrets set --env-file supabase/functions/.env   # a file holding TMDB_API_KEY=… (git-ignored)
+supabase functions deploy watch-providers
+```
+
+Credits: TMDB's terms of use require its logo and notice ("This product uses TMDB and the TMDB APIs but
+is not endorsed, certified, or otherwise approved by TMDB."), and the watch provider data must be
+credited to JustWatch. Both are in Settings → About; the notice is also at the bottom of the Profile tab,
+and title pages credit JustWatch under Where to watch.
 
 1. Copy `.env.example` to `.env` and fill it in: the Meilisearch host and search-only key, and the
    Supabase URL and publishable key for the app; the Meilisearch admin key and a TMDB key for the
@@ -201,7 +219,9 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 | Path | What it does |
 | --- | --- |
 | `src/lib/meili.ts` | Meilisearch reads: search, title details with episodes, Discover lists, people |
-| `src/lib/tmdb.ts` | TMDB data types and image URLs (the app never calls the TMDB API) |
+| `src/lib/tmdb.ts` | TMDB data types, image URLs, logo and notice (the app never calls the TMDB API itself) |
+| `src/lib/watch-providers.ts`, `src/components/where-to-watch.tsx`, `src/app/country.tsx` | Where to watch: the country, the services per title, the country picker |
+| `supabase/functions/watch-providers/` | Edge Function that asks TMDB where a title is available in one country |
 | `src/lib/db.ts` | SQLite schema, migrations and all queries |
 | `src/lib/sync.ts` | Copies show metadata from the catalogue into SQLite, refreshes stale shows |
 | `src/lib/history.ts` | Backs up the watch history to Supabase and restores it on other phones |
@@ -211,7 +231,7 @@ already in SQLite: no server and no push token. `src/lib/notifications.ts` holds
 | `src/lib/queries.ts` | React Query hooks; every write invalidates `['db']` so the UI updates |
 | `src/app/(tabs)/` | Shows, Movies, Discover, Profile tabs (native tab bar) |
 | `src/app/show/[id].tsx`, `src/app/movie/[id].tsx` | Detail pages |
-| `src/app/settings.tsx` | Backup status and Sync now, episode reminders, refresh all shows, Import history |
+| `src/app/settings.tsx` | Backup status and Sync now, episode reminders, Where to watch country, refresh all shows, Import history, TMDB and JustWatch credits |
 | `src/app/import.tsx` | Import history screen: pick an export, preview, import with progress |
 | `src/lib/import/` | Export readers (`tvtime.ts`, `trakt.ts`, zip and CSV in `read.ts`, `csv.ts`), catalogue matching (`match.ts`) and the batched write into SQLite (`apply.ts`) |
 | `fixtures/import/` | Sample TV Time and Trakt exports for testing; `node fixtures/import/build.mjs` rebuilds them |

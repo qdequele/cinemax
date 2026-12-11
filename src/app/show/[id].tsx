@@ -8,6 +8,7 @@ import { DetailHeader } from '@/components/detail-header';
 import { RatingRow, WatchDetailsForm, WatchPrompt, askAboutWatch, feelingEmojis } from '@/components/marks';
 import { SocialActions } from '@/components/social-actions';
 import { Button, CheckButton, ErrorState, Icon, Loading, ProgressBar, T } from '@/components/ui';
+import { WhereToWatch } from '@/components/where-to-watch';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import type { EpisodeRow } from '@/lib/db';
 import { episodeCode, formatDate, todayISO, year } from '@/lib/format';
@@ -93,6 +94,7 @@ export default function ShowScreen() {
           {followed ? <RatingRow kind="show" id={id} rating={local.data?.rating ?? null} /> : null}
           {show.overview ? <Overview text={show.overview} /> : null}
         </DetailHeader>
+        <WhereToWatch kind="tv" id={id} />
 
         {followed ? (
           <Seasons showId={id} episodes={episodes.data ?? []} cast={tv.data?.cast ?? []} />
